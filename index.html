@@ -774,15 +774,95 @@
       position: absolute;
       top: 16px;
       right: 16px;
-      width: 82px;
-      height: 82px;
+      width: 96px;
+      height: 96px;
       border-radius: 50%;
       display: grid;
       place-items: center;
       font-size: 43px;
       background: #cbd5df;
       border: 3px solid rgba(255,255,255,.9);
+      padding: 0;
+      overflow: hidden;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      box-shadow: 0 3px 12px rgba(35,40,50,.10);
+      background-position: center;
+      background-size: cover;
+      transition: transform .16s ease, box-shadow .16s ease;
     }
+    .profile-avatar:active { transform: scale(.96); }
+    .profile-avatar::after {
+      content: "Змінити фото";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 5px 2px 4px;
+      color: #fff;
+      background: rgba(25,30,40,.48);
+      font: 600 9px/1.1 Arial,sans-serif;
+      opacity: 0;
+      transition: opacity .16s ease;
+    }
+    .profile-avatar:focus-visible::after,
+    .profile-avatar:hover::after { opacity: 1; }
+    .avatar-picker-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 18px 14px calc(18px + var(--tg-safe-bottom));
+      background: rgba(20,24,32,.42);
+      backdrop-filter: blur(4px);
+    }
+    .avatar-picker-overlay.visible { display: flex; }
+    .avatar-picker-sheet {
+      width: min(100%, 440px);
+      padding: 20px;
+      border-radius: 25px;
+      background: #fffdfa;
+      box-shadow: 0 16px 50px rgba(20,24,32,.22);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      animation: avatarSheetIn .18s ease-out;
+    }
+    @keyframes avatarSheetIn {
+      from { transform: translateY(18px); opacity: .6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .avatar-picker-title {
+      text-align: center;
+      font-size: 18px;
+      font-weight: 750;
+      margin-bottom: 3px;
+    }
+    .avatar-picker-option {
+      width: 100%;
+      border: 0;
+      border-radius: 15px;
+      padding: 14px 15px;
+      background: #f0f3f7;
+      color: #292d36;
+      font: 600 14px inherit;
+      font-family: inherit;
+      cursor: pointer;
+      text-align: left;
+    }
+    .avatar-picker-option.primary {
+      background: linear-gradient(100deg,#ff6cab,#ffcf57);
+      color: #241d2c;
+    }
+    .avatar-picker-option.cancel {
+      background: transparent;
+      text-align: center;
+      color: #707784;
+    }
+    .avatar-file-input { display: none; }
     .profile-meta {
       max-width: calc(100% - 86px);
       font-size: 12px;
@@ -1162,7 +1242,7 @@
         <div style="width:36px"></div>
       </div>
       <div class="profile-hero">
-        <div class="profile-avatar">👩🏻‍⚕️</div>
+        <button class="profile-avatar" id="btn-profile-avatar" type="button" aria-label="Змінити фото профілю" title="Натисніть, щоб змінити фото"><span>👩🏻‍⚕️</span></button>
         <div class="profile-meta">
           <div>Дата першого входу: <b id="profile-first-date">—</b></div>
           <div>Час проходження тестів: <b id="profile-total-time">00:00</b></div>
@@ -1177,6 +1257,18 @@
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
     </section>
+
+    <div id="avatar-picker-overlay" class="avatar-picker-overlay" aria-hidden="true">
+      <div class="avatar-picker-sheet" role="dialog" aria-modal="true" aria-labelledby="avatar-picker-title">
+        <div id="avatar-picker-title" class="avatar-picker-title">Фото профілю</div>
+        <button id="btn-avatar-gallery" class="avatar-picker-option primary" type="button">🖼️  Обрати фото з галереї</button>
+        <button id="btn-avatar-camera" class="avatar-picker-option" type="button">📷  Зробити фото камерою</button>
+        <button id="btn-avatar-remove" class="avatar-picker-option" type="button">↩️  Повернути стандартний аватар</button>
+        <button id="btn-avatar-cancel" class="avatar-picker-option cancel" type="button">Скасувати</button>
+      </div>
+    </div>
+    <input id="avatar-gallery-input" class="avatar-file-input" type="file" accept="image/*">
+    <input id="avatar-camera-input" class="avatar-file-input" type="file" accept="image/*" capture="user">
 
     <!-- ==================== ЕКРАН 6: КАТАЛОГ ПОМИЛОК ==================== -->
     <section id="screen-catalog" class="screen">
@@ -1635,6 +1727,90 @@
       }
     }
 
+    /* ==================== ФОТО ПРОФІЛЮ ==================== */
+    const AVATAR_KEY = "med_quiz_profile_avatar_v1";
+
+    function applyAvatar(dataUrl) {
+      const profileAvatar = document.getElementById("btn-profile-avatar");
+      const homeAvatar = document.getElementById("btn-open-profile");
+      [profileAvatar, homeAvatar].forEach(el => {
+        if (!el) return;
+        if (dataUrl) {
+          el.style.backgroundImage = `url("${dataUrl}")`;
+          el.style.backgroundSize = "cover";
+          el.style.backgroundPosition = "center";
+          const span = el.querySelector("span");
+          if (span) span.style.visibility = "hidden";
+          else el.textContent = "";
+          el.setAttribute("aria-label", "Відкрити вибір фото профілю");
+        } else {
+          el.style.backgroundImage = "";
+          const span = el.querySelector("span");
+          if (span) span.style.visibility = "visible";
+          else el.textContent = "👩🏻‍⚕️";
+        }
+      });
+    }
+
+    function loadAvatar() {
+      try { applyAvatar(localStorage.getItem(AVATAR_KEY)); }
+      catch (_) { applyAvatar(null); }
+    }
+
+    function showAvatarPicker() {
+      const overlay = document.getElementById("avatar-picker-overlay");
+      overlay.classList.add("visible");
+      overlay.setAttribute("aria-hidden", "false");
+    }
+
+    function hideAvatarPicker() {
+      const overlay = document.getElementById("avatar-picker-overlay");
+      overlay.classList.remove("visible");
+      overlay.setAttribute("aria-hidden", "true");
+    }
+
+    function saveAvatarFile(file) {
+      if (!file) return;
+      if (!file.type || !file.type.startsWith("image/")) {
+        showToast("Будь ласка, оберіть файл-зображення");
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        showToast("Фото завелике. Максимальний розмір — 15 МБ");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => showToast("Не вдалося прочитати фото");
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = () => showToast("Не вдалося відкрити це зображення");
+        image.onload = () => {
+          const maxSide = 600;
+          const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            showToast("Не вдалося обробити фото");
+            return;
+          }
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const compressed = canvas.toDataURL("image/jpeg", 0.82);
+          try {
+            localStorage.setItem(AVATAR_KEY, compressed);
+            applyAvatar(compressed);
+            showToast("Фото профілю оновлено!");
+          } catch (_) {
+            showToast("Не вистачає місця для збереження фото");
+          }
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     function openProfile() {
       haptic("light");
       renderProfile();
@@ -1923,6 +2099,39 @@
     });
 
     document.getElementById("btn-open-profile").addEventListener("click", openProfile);
+    document.getElementById("btn-profile-avatar").addEventListener("click", () => {
+      haptic("light");
+      showAvatarPicker();
+    });
+    document.getElementById("btn-avatar-gallery").addEventListener("click", () => {
+      hideAvatarPicker();
+      document.getElementById("avatar-gallery-input").click();
+    });
+    document.getElementById("btn-avatar-camera").addEventListener("click", () => {
+      hideAvatarPicker();
+      document.getElementById("avatar-camera-input").click();
+    });
+    document.getElementById("avatar-gallery-input").addEventListener("change", event => {
+      saveAvatarFile(event.target.files && event.target.files[0]);
+      event.target.value = "";
+    });
+    document.getElementById("avatar-camera-input").addEventListener("change", event => {
+      saveAvatarFile(event.target.files && event.target.files[0]);
+      event.target.value = "";
+    });
+    document.getElementById("btn-avatar-remove").addEventListener("click", () => {
+      try { localStorage.removeItem(AVATAR_KEY); } catch (_) {}
+      applyAvatar(null);
+      hideAvatarPicker();
+      showToast("Стандартний аватар відновлено");
+    });
+    document.getElementById("btn-avatar-cancel").addEventListener("click", hideAvatarPicker);
+    document.getElementById("avatar-picker-overlay").addEventListener("click", event => {
+      if (event.target.id === "avatar-picker-overlay") hideAvatarPicker();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") hideAvatarPicker();
+    });
     document.getElementById("btn-profile-back").addEventListener("click", () => {
       haptic("light");
       switchScreen("screen-home");
@@ -1939,6 +2148,9 @@
         localStorage.setItem(PROFILE_KEY, new Date().toISOString());
       }
     } catch (_) {}
+
+    /* Відновлюємо фото профілю, збережене на цьому пристрої */
+    loadAvatar();
 
     /* Перший рендер головного меню */
     renderHomeMenu();
