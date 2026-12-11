@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Медичні Тести — Telegram Mini App</title>
+  <!-- Підключення офіційного Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-cream: #FAF7F2;
+      --text-main: #1E2229;
+      --text-muted: #646B78;
+      --pill-inactive: #D3D9E2;
+      --pill-hover: #C6CEDB;
+      --card-white: #FFFFFF;
+      --grad-subject: linear-gradient(90deg, #FFD25A 0%, #FF8E3C 100%);
+      --grad-difficulty: linear-gradient(90deg, #FF5E8E 0%, #FFD25A 100%);
+      --grad-cta: linear-gradient(90deg, #FF5E8E 0%, #FF9A44 52%, #FFD25A 100%);
+      --green-bg: #E6F7ED;
+      --green-border: #38B26B;
+      --green-text: #1B7A43;
+      --red-bg: #FDECEC;
+      --red-border: #E05252;
+      --red-text: #B82E2E;
+      --explain-bg: #FDF2D6;
+      --explain-border: #F5DC9B;
+      --shadow-soft: 0 10px 28px rgba(30, 34, 41, 0.06);
+      --shadow-cta: 0 10px 24px rgba(255, 94, 142, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100vh;
+      background-color: #EFECE6;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    /* Основний мобільний контейнер Mini App */
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      min-height: 100vh;
+      background-color: var(--bg-cream);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Декоративні топографічні лінії та хвилі зверху і знизу */
+    .bg-decor {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .bg-decor svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Екрани програми */
+    .screen {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      padding: 16px 16px 26px;
+      animation: fadeSlide 0.24s ease-out;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ==================== ЕКРАН 1: ГОЛОВНЕ МЕНЮ ==================== */
+    .home-screen {
+      padding-top: 86px;
+      padding-bottom: 34px;
+      justify-content: space-between;
+    }
+
+    .columns-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .col-header {
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-main);
+      border-radius: 4px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(255, 142, 60, 0.16);
+    }
+
+    .col-header.subject-head {
+      background: var(--grad-subject);
+    }
+
+    .col-header.diff-head {
+      background: var(--grad-difficulty);
+    }
+
+    .subject-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .subject-pill {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-color: var(--pill-inactive);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.25;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .subject-pill:active {
+      transform: scale(0.97);
+    }
+
+    .subject-pill.selected {
+      background: linear-gradient(#FFFFFF, #FFFFFF) padding-box,
+                  var(--grad-subject) border-box;
+      border: 2px solid transparent;
+      font-weight: 700;
+      box-shadow: 0 6px 16px rgba(255, 142, 60, 0.22);
+    }
+
+    .diff-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .diff-card {
+      width: 100%;
+      min-height: 88px;
+      padding: 12px 10px;
+      border-radius: 22px;
+      border: 2px solid transparent;
+      background-color: var(--pill-inactive);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1.32;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .diff-card:active {
+      transform: scale(0.97);
+    }
+
+    .diff-card.selected {
+      background: linear-gradient(#FFFFFF, #FFFFFF) padding-box,
+                  var(--grad-difficulty) border-box;
+      border: 2px solid transparent;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(255, 94, 142, 0.22);
+    }
+
+    .diff-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #E0487B;
+      background: rgba(255, 94, 142, 0.12);
+      padding: 2px 8px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .diff-card.selected .diff-badge {
+      display: inline-block;
+    }
+
+    .start-cta-wrap {
+      margin-top: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .selected-summary {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.78);
+      padding: 5px 14px;
+      border-radius: 999px;
+      backdrop-filter: blur(4px);
+    }
+
+    .start-cta-btn {
+      width: 78%;
+      max-width: 280px;
+      height: 76px;
+      border: none;
+      border-radius: 999px;
+      background: var(--grad-cta);
+      color: #161822;
+      font-family: inherit;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      box-shadow: var(--shadow-cta);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .start-cta-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ==================== ВЕРХНЯ ПАНЕЛЬ (ЕКРАНИ 2, 3, 4) ==================== */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+      margin-bottom: 12px;
+    }
+
+    .icon-back-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: rgba(255, 255, 255, 0.72);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-main);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease;
+    }
+
+    .icon-back-btn:active {
+      background: #FFFFFF;
+      transform: scale(0.94);
+    }
+
+    .topbar-center {
+      text-align: center;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-subtitle {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .pill-counter {
+      min-width: 66px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1.5px solid #D3D8E0;
+      background: rgba(255, 255, 255, 0.85);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    /* Прогрес-бар тесту */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #E2E6EC;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 10%;
+      background: var(--grad-cta);
+      border-radius: 999px;
+      transition: width 0.28s ease;
+    }
+
+    /* Картка питання */
+    .question-card {
+      background: var(--card-white);
+      border-radius: 22px;
+      padding: 22px 18px;
+      box-shadow: var(--shadow-soft);
+      margin-bottom: 16px;
+      min-height: 108px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .question-text {
+      font-size: 16.5px;
+      font-weight: 700;
+      line-height: 1.38;
+      color: var(--text-main);
+    }
+
+    /* Варіанти відповідей */
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .option-btn {
+      width: 100%;
+      min-height: 50px;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1.5px solid transparent;
+      background-color: #DCE1E9;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.3;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: all 0.16s ease;
+    }
+
+    .option-btn:not(:disabled):active {
+      transform: scale(0.985);
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    .option-content {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .option-tag {
+      font-size: 11px;
+      font-style: italic;
+      font-weight: 600;
+    }
+
+    .option-btn.correct {
+      background-color: var(--green-bg);
+      border-color: var(--green-border);
+      color: #143D24;
+      font-weight: 600;
+    }
+
+    .option-btn.correct .option-tag {
+      color: var(--green-text);
+    }
+
+    .option-btn.wrong {
+      background-color: var(--red-bg);
+      border-color: var(--red-border);
+      color: #4A1818;
+      font-weight: 600;
+    }
+
+    .option-btn.wrong .option-tag {
+      color: var(--red-text);
+    }
+
+    .option-icon {
+      font-size: 16px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .option-btn.correct .option-icon {
+      color: var(--green-border);
+    }
+
+    .option-btn.wrong .option-icon {
+      color: var(--red-border);
+    }
+
+    /* Блок пояснення */
+    .explanation-box {
+      background-color: var(--explain-bg);
+      border: 1px solid var(--explain-border);
+      border-radius: 16px;
+      padding: 13px 14px;
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      line-height: 1.42;
+      color: #3B3322;
+      animation: fadeSlide 0.2s ease-out;
+    }
+
+    .explanation-box.visible {
+      display: flex;
+    }
+
+    .explain-info-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid #C6922C;
+      color: #A87616;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* Кнопки навігації внизу екранів */
+    .bottom-actions {
+      margin-top: auto;
+      padding-top: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bottom-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 10px;
+    }
+
+    .btn-gradient-pill {
+      width: 100%;
+      height: 52px;
+      border: none;
+      border-radius: 999px;
+      background: var(--grad-cta);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--shadow-cta);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-gradient-pill:active {
+      transform: scale(0.97);
+    }
+
+    .btn-gradient-pill.hidden {
+      display: none;
+    }
+
+    .btn-outline-pill {
+      width: 100%;
+      height: 50px;
+      border-radius: 999px;
+      border: 1.5px solid #E3C2C8;
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-outline-pill:active {
+      transform: scale(0.97);
+    }
+
+    .btn-outline-pill.neutral {
+      border-color: #CBD2DC;
+    }
+
+    .btn-outline-pill.hidden {
+      display: none;
+    }
+
+    /* ==================== ЕКРАН 3: РЕЗУЛЬТАТИ ТЕСТУ ==================== */
+    .donut-wrap {
+      position: relative;
+      width: 210px;
+      height: 210px;
+      margin: 8px auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .donut-svg {
+      width: 210px;
+      height: 210px;
+      transform: rotate(-90deg);
+    }
+
+    .donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .result-badge {
+      background: #E4F5EA;
+      color: #267B49;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .result-badge.warn {
+      background: #FDECEC;
+      color: #B82E2E;
+    }
+
+    .result-percent {
+      font-size: 40px;
+      font-weight: 800;
+      line-height: 1.05;
+      color: var(--text-main);
+    }
+
+    .result-fraction {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .stats-card {
+      background: var(--card-white);
+      border-radius: 22px;
+      padding: 8px 18px;
+      box-shadow: var(--shadow-soft);
+      margin-bottom: 18px;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid #F0F2F5;
+      font-size: 14px;
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    .stat-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #3A404B;
+      font-weight: 500;
+    }
+
+    .stat-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+    }
+
+    .stat-icon.time {
+      background: #FDECEC;
+      color: #E05252;
+    }
+
+    .stat-icon.avg {
+      background: #FFF1E2;
+      color: #F28524;
+    }
+
+    .stat-icon.pts {
+      background: #FFF6DC;
+      color: #D89B14;
+    }
+
+    .stat-val {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .mistake-circle-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid #E05252;
+      color: #E05252;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Спливаюче повідомлення (Toast) */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(30, 34, 41, 0.92);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 10px 18px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 50;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Фонові хвилі та топографічні контури як на макеті -->
+    <div class="bg-decor" aria-hidden="true">
+      <svg viewBox="0 0 440 900" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="topWave1" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#E74C6F" />
+            <stop offset="55%" stop-color="#FF8C5A" />
+            <stop offset="100%" stop-color="#FFD15C" />
+          </linearGradient>
+          <linearGradient id="topWave2" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#FF758F" stop-opacity="0.65" />
+            <stop offset="100%" stop-color="#8E44AD" stop-opacity="0.7" />
+          </linearGradient>
+          <linearGradient id="botWave1" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#7B4397" />
+            <stop offset="45%" stop-color="#FF9A44" />
+            <stop offset="100%" stop-color="#E84A6F" />
+          </linearGradient>
+        </defs>
+
+        <!-- Тонкі топографічні лінії фону -->
+        <g fill="none" stroke="#E5D5C3" stroke-width="1" opacity="0.55">
+          <path d="M-40,120 Q110,60 220,115 T480,95" />
+          <path d="M-40,145 Q115,85 225,135 T480,115" />
+          <path d="M-40,170 Q120,110 230,155 T480,135" />
+          <path d="M-40,195 Q125,135 235,175 T480,155" />
+          <path d="M-40,220 Q130,160 240,195 T480,175" />
+          <path d="M-40,710 Q130,760 245,705 T480,740" />
+          <path d="M-40,735 Q130,785 245,730 T480,765" />
+          <path d="M-40,760 Q130,810 245,755 T480,790" />
+          <path d="M-40,785 Q130,835 245,780 T480,815" />
+        </g>
+
+        <!-- Верхня хвиля -->
+        <path d="M0,0 L440,0 L440,42 C365,68 300,32 215,36 C130,40 75,112 0,92 Z" fill="url(#topWave1)" />
+        <path d="M0,0 L440,0 L440,26 C395,58 360,55 320,38 C255,10 155,64 0,68 Z" fill="url(#topWave2)" opacity="0.45" />
+
+        <!-- Нижня хвиля -->
+        <path d="M0,900 L440,900 L440,785 C375,755 325,825 235,835 C145,845 75,795 0,855 Z" fill="url(#botWave1)" />
+        <path d="M0,900 L440,900 L440,825 C345,785 265,865 165,840 C95,822 45,855 0,885 Z" fill="#FF758F" opacity="0.45" />
+      </svg>
+    </div>
+
+    <!-- ==================== ЕКРАН 1: ГОЛОВНЕ МЕНЮ ==================== -->
+    <section id="screen-home" class="screen home-screen active">
+      <div class="columns-grid">
+        <!-- Ліва колонка: Предмет -->
+        <div>
+          <div class="col-header subject-head">Предмет</div>
+          <div id="subjects-container" class="subject-list"></div>
+        </div>
+
+        <!-- Права колонка: Складність -->
+        <div>
+          <div class="col-header diff-head">Складність</div>
+          <div id="difficulties-container" class="diff-list"></div>
+        </div>
+      </div>
+
+      <div class="start-cta-wrap">
+        <div id="selection-label" class="selected-summary">Анатомія • Базовий</div>
+        <button id="btn-start-test" class="start-cta-btn" type="button">Почати Тест</button>
+      </div>
+    </section>
+
+    <!-- ==================== ЕКРАН 2: ПРОХОДЖЕННЯ ТЕСТУ ==================== -->
+    <section id="screen-quiz" class="screen">
+      <div class="topbar">
+        <button id="btn-quiz-back" class="icon-back-btn" type="button" aria-label="Назад до меню">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <div class="topbar-center">
+          <div id="quiz-header-title" class="topbar-title">Анатомія • Базовий</div>
+          <div id="quiz-header-sub" class="topbar-subtitle">Питання 1 / 2</div>
+        </div>
+        <div id="quiz-timer" class="pill-counter">⏱ 00:00</div>
+      </div>
+
+      <div class="progress-track">
+        <div id="quiz-progress-bar" class="progress-fill"></div>
+      </div>
+
+      <div class="question-card">
+        <div id="quiz-question-text" class="question-text">Текст запитання</div>
+      </div>
+
+      <div id="quiz-options-list" class="options-list"></div>
+
+      <div id="quiz-explanation" class="explanation-box">
+        <div class="explain-info-icon">i</div>
+        <div><strong>Пояснення:</strong> <span id="quiz-explanation-text"></span></div>
+      </div>
+
+      <div class="bottom-actions">
+        <button id="btn-next-question" class="btn-gradient-pill hidden" type="button">Наступне питання</button>
+      </div>
+    </section>
+
+    <!-- ==================== ЕКРАН 3: РЕЗУЛЬТАТИ ТЕСТУ ==================== -->
+    <section id="screen-results" class="screen">
+      <div class="topbar">
+        <button id="btn-res-back" class="icon-back-btn" type="button" aria-label="На головну">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <div class="topbar-center">
+          <div class="topbar-title">Результати тесту</div>
+          <div id="res-header-sub" class="topbar-subtitle">Анатомія • Базовий</div>
+        </div>
+        <button id="btn-save-bookmark" class="icon-back-btn" type="button" aria-label="Зберегти результат">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Кругова діаграма результату -->
+      <div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 180 180">
+          <defs>
+            <linearGradient id="scoreRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFD25A" />
+              <stop offset="50%" stop-color="#FF8C42" />
+              <stop offset="100%" stop-color="#FF4F87" />
+            </linearGradient>
+          </defs>
+          <circle cx="90" cy="90" r="74" fill="none" stroke="#DCE1E8" stroke-width="14" />
+          <circle
+            id="res-ring-circle"
+            cx="90"
+            cy="90"
+            r="74"
+            fill="none"
+            stroke="url(#scoreRingGrad)"
+            stroke-width="14"
+            stroke-linecap="round"
+            stroke-dasharray="464.96"
+            stroke-dashoffset="69.7"
+          />
+        </svg>
+        <div class="donut-center">
+          <div id="res-badge" class="result-badge">Чудовий результат!</div>
+          <div id="res-percent" class="result-percent">85%</div>
+          <div id="res-fraction" class="result-fraction">17 / 20 правильних</div>
+        </div>
+      </div>
+
+      <!-- Картка статистики -->
+      <div class="stats-card">
+        <div class="stat-row">
+          <span class="stat-label"><span class="stat-icon time">🕒</span> Час виконання:</span>
+          <span id="stat-total-time" class="stat-val">00:00</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label"><span class="stat-icon avg">⚡</span> Середній час:</span>
+          <span id="stat-avg-time" class="stat-val">0 сек / питання</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label"><span class="stat-icon pts">🏅</span> Набрано балів:</span>
+          <span id="stat-points" class="stat-val">+0</span>
+        </div>
+      </div>
+
+      <div class="bottom-actions">
+        <button id="btn-review-mistakes" class="btn-outline-pill" type="button">
+          <span class="mistake-circle-icon">!</span>
+          <span id="btn-review-mistakes-text">Робота над помилками (0)</span>
+        </button>
+        <button id="btn-go-home" class="btn-gradient-pill" type="button">На головну</button>
+      </div>
+    </section>
+
+    <!-- ==================== ЕКРАН 4: РОБОТА НАД ПОМИЛКАМИ ==================== -->
+    <section id="screen-mistakes" class="screen">
+      <div class="topbar">
+        <button id="btn-mistake-back" class="icon-back-btn" type="button" aria-label="Назад до результатів">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+        <div class="topbar-center">
+          <div class="topbar-title">Робота над помилками</div>
+          <div id="mistake-header-sub" class="topbar-subtitle">Анатомія • Помилка 1 з 1</div>
+        </div>
+        <div id="mistake-counter-pill" class="pill-counter">1 / 1</div>
+      </div>
+
+      <div class="question-card">
+        <div id="mistake-question-text" class="question-text">Питання з помилкою</div>
+      </div>
+
+      <div id="mistake-options-list" class="options-list"></div>
+
+      <div class="explanation-box visible">
+        <div class="explain-info-icon">i</div>
+        <div><strong>Пояснення:</strong> <span id="mistake-explanation-text"></span></div>
+      </div>
+
+      <div class="bottom-actions">
+        <div class="bottom-row">
+          <button id="btn-prev-mistake" class="btn-outline-pill neutral" type="button">Попередня</button>
+          <button id="btn-next-mistake" class="btn-gradient-pill" type="button">Наступна помилка</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast">Результат збережено!</div>
+
+  <script>
+    /**
+     * ============================================================================
+     * БАЗА ТЕСТІВ (TEST_BANK) — СЮДИ МИ БУДЕМО ДОДАВАТИ ВАШІ ТЕСТИ
+     * ============================================================================
+     * Ключі предметів:
+     *   - anatomy      (Анатомія)
+     *   - pharmacology (Фармакологія)
+     *   - biochemistry (Біохімія)
+     *   - physiology   (Нормальна фізіологія)
+     *   - pathology    (Патологія)
+     *   - microbiology (Мікробіологія)
+     *   - therapy      (Терапія)
+     *   - surgery      (Хірургія)
+     *
+     * Ключі складності всередині кожного предмета:
+     *   - basic    (Базовий)
+     *   - medium   (Середній)
+     *   - clinical (Клінічний / КРОК)
+     *   - mix      (Мікс / Іспит)
+     *
+     * Формат одного питання:
+     * {
+     *   question: "Текст запитання?",
+     *   options: ["Варіант А", "Варіант Б", "Варіант В", "Варіант Г"],
+     *   correctIndex: 0, // індекс правильної відповіді: 0=А, 1=Б, 2=В, 3=Г
+     *   explanation: "Коротке пояснення правильної відповіді."
+     * }
+     * ============================================================================
+     */
+    const TEST_BANK = {
+      anatomy: {
+        basic: [],
+        medium: [],
+        clinical: [],
+        mix: []
+      },
+      pharmacology: {
+        basic: [],
+        medium: [],
+        clinical: [],
+        mix: []
+      },
+      biochemistry: {
+        basic: [],
+        medium: [],
+        clinical: [],
+        mix: []
+      },
+      physiology: {
+        basic: [],
+        medium: [],
+        clinical: [],
+        mix: []
+      },
+      pathology: {
+        basic: [],
+        medium: [],
+        clinical: [],
+        mix: []
+      },
+      microbiology: {
+        basic: [],
+        medium: [],
+        clinical: [],
+        mix: []
+      },
+      therapy: {
+        basic: [],
+        medium: [],
+        clinical: [],
+        mix: []
+      },
+      surgery: {
+        basic: [],
+        medium: [],
+        clinical: [],
+        mix: []
+      }
+    };
+
+    /**
+     * Тимчасова демонстраційна заглушка (2 питання), щоб усі екрани,
+     * результати та «Робота над помилками» вже зараз були повністю клікабельними,
+     * поки ви не надіслали основні бази запитань.
+     */
+    function getDemoFallbackQuestions(subjectName, diffShortName) {
+      return [
+        {
+          question: `[Демо: ${subjectName} • ${diffShortName}] Яка структура забезпечує основний артеріальний притік до передньої стінки лівого шлуночка?`,
+          options: [
+            "Права вінцева артерія",
+            "Передня міжшлуночкова гілка лівої вінцевої артерії",
+            "Огинаюча гілка",
+            "Задня міжшлуночкова гілка"
+          ],
+          correctIndex: 1,
+          explanation: "Цей блок автоматично заповниться вашими запитаннями, коли ви надішлете тести для цього предмета та рівня складності."
+        },
+        {
+          question: `[Демо: ${subjectName} • ${diffShortName}] Оберіть варіант В, щоб перевірити перехід до фінального екрана результатів (або інший варіант — щоб протестувати «Роботу над помилками»):`,
+          options: [
+            "Демо-варіант А (помилковий для тесту інтерфейсу)",
+            "Демо-варіант Б (помилковий для тесту інтерфейсу)",
+            "Демо-варіант В (правильна відповідь)",
+            "Демо-варіант Г (помилковий для тесту інтерфейсу)"
+          ],
+          correctIndex: 2,
+          explanation: "Усі екрани працюють! Після додавання ваших тестів у TEST_BANK тут відображатимуться реальні клінічні й теоретичні пояснення."
+        }
+      ];
+    }
+
+    /* Довідники предметів та рівнів складності */
+    const SUBJECTS = [
+      { id: "anatomy", label: "Анатомія" },
+      { id: "pharmacology", label: "Фармакологія" },
+      { id: "biochemistry", label: "Біохімія" },
+      { id: "physiology", label: "Нормальна фізіологія" },
+      { id: "pathology", label: "Патологія" },
+      { id: "microbiology", label: "Мікробіологія" },
+      { id: "therapy", label: "Терапія" },
+      { id: "surgery", label: "Хірургія" }
+    ];
+
+    const DIFFICULTIES = [
+      { id: "basic", label: "Базовий (Термінологія та теорія)", short: "Базовий" },
+      { id: "medium", label: "Середній (Механізми та зв'язки)", short: "Середній" },
+      { id: "clinical", label: "Клінічний / КРОК (Ситуаційні задачі)", short: "Клінічний / КРОК" },
+      { id: "mix", label: "Мікс / Іспит", short: "Мікс / Іспит" }
+    ];
+
+    const LETTERS = ["А", "Б", "В", "Г"];
+
+    /* Стан додатку */
+    const state = {
+      selectedSubject: SUBJECTS[0],
+      selectedDifficulty: DIFFICULTIES[0],
+      questions: [],
+      currentIndex: 0,
+      answeredCurrent: false,
+      userAnswers: [], // { questionIndex, selectedIndex, isCorrect }
+      mistakes: [],
+      currentMistakeIndex: 0,
+      elapsedSeconds: 0,
+      timerInterval: null
+    };
+
+    /* Ініціалізація Telegram WebApp SDK */
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor("#FAF7F2");
+      if (tg.setBackgroundColor) tg.setBackgroundColor("#FAF7F2");
+    }
+
+    function haptic(type = "light") {
+      try {
+        if (tg && tg.HapticFeedback) {
+          if (type === "success" || type === "error") {
+            tg.HapticFeedback.notificationOccurred(type);
+          } else {
+            tg.HapticFeedback.impactOccurred(type);
+          }
+        }
+      } catch (_) {}
+    }
+
+    function showToast(text) {
+      const toast = document.getElementById("toast");
+      toast.textContent = text;
+      toast.classList.add("show");
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function switchScreen(screenId) {
+      document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
+      document.getElementById(screenId).classList.add("active");
+      window.scrollTo(0, 0);
+    }
+
+    /* ==================== РЕНДЕР ЕКРАНУ 1 (ГОЛОВНЕ МЕНЮ) ==================== */
+    function renderHomeMenu() {
+      const subjectsWrap = document.getElementById("subjects-container");
+      const diffsWrap = document.getElementById("difficulties-container");
+
+      subjectsWrap.innerHTML = "";
+      SUBJECTS.forEach((subj) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "subject-pill" + (state.selectedSubject.id === subj.id ? " selected" : "");
+        btn.textContent = subj.label;
+        btn.addEventListener("click", () => {
+          haptic("light");
+          state.selectedSubject = subj;
+          renderHomeMenu();
+        });
+        subjectsWrap.appendChild(btn);
+      });
+
+      diffsWrap.innerHTML = "";
+      DIFFICULTIES.forEach((diff) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "diff-card" + (state.selectedDifficulty.id === diff.id ? " selected" : "");
+
+        const badge = document.createElement("span");
+        badge.className = "diff-badge";
+        badge.textContent = "Обрано";
+
+        const title = document.createElement("span");
+        title.textContent = diff.label;
+
+        card.appendChild(badge);
+        card.appendChild(title);
+
+        card.addEventListener("click", () => {
+          haptic("light");
+          state.selectedDifficulty = diff;
+          renderHomeMenu();
+        });
+        diffsWrap.appendChild(card);
+      });
+
+      document.getElementById("selection-label").textContent =
+        `${state.selectedSubject.label} • ${state.selectedDifficulty.short}`;
+    }
+
+    /* ==================== ЛОГІКА ТЕСТУ (ЕКРАН 2) ==================== */
+    function formatTime(totalSec) {
+      const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const secs = String(totalSec % 60).padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.elapsedSeconds = 0;
+      document.getElementById("quiz-timer").textContent = "⏱ 00:00";
+      state.timerInterval = setInterval(() => {
+        state.elapsedSeconds += 1;
+        document.getElementById("quiz-timer").textContent = `⏱ ${formatTime(state.elapsedSeconds)}`;
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function startQuiz() {
+      haptic("medium");
+      const bankList =
+        (TEST_BANK[state.selectedSubject.id] &&
+          TEST_BANK[state.selectedSubject.id][state.selectedDifficulty.id]) ||
+        [];
+
+      state.questions =
+        bankList.length > 0
+          ? bankList
+          : getDemoFallbackQuestions(state.selectedSubject.label, state.selectedDifficulty.short);
+
+      state.currentIndex = 0;
+      state.userAnswers = [];
+      state.mistakes = [];
+      startTimer();
+      renderQuestion();
+      switchScreen("screen-quiz");
+    }
+
+    function renderQuestion() {
+      const q = state.questions[state.currentIndex];
+      const total = state.questions.length;
+      state.answeredCurrent = false;
+
+      document.getElementById("quiz-header-title").textContent =
+        `${state.selectedSubject.label} • ${state.selectedDifficulty.short}`;
+      document.getElementById("quiz-header-sub").textContent =
+        `Питання ${state.currentIndex + 1} / ${total}`;
+
+      const progressPct = ((state.currentIndex + 1) / total) * 100;
+      document.getElementById("quiz-progress-bar").style.width = `${progressPct}%`;
+
+      document.getElementById("quiz-question-text").textContent = q.question;
+
+      const optionsList = document.getElementById("quiz-options-list");
+      optionsList.innerHTML = "";
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "option-btn";
+
+        const content = document.createElement("div");
+        content.className = "option-content";
+        content.textContent = `${LETTERS[idx]}. ${optText}`;
+
+        const icon = document.createElement("span");
+        icon.className = "option-icon";
+
+        btn.appendChild(content);
+        btn.appendChild(icon);
+
+        btn.addEventListener("click", () => handleSelectOption(idx));
+        optionsList.appendChild(btn);
+      });
+
+      const explainBox = document.getElementById("quiz-explanation");
+      explainBox.classList.remove("visible");
+      document.getElementById("quiz-explanation-text").textContent = q.explanation || "";
+
+      const nextBtn = document.getElementById("btn-next-question");
+      nextBtn.classList.add("hidden");
+      nextBtn.textContent =
+        state.currentIndex === total - 1 ? "Завершити тест" : "Наступне питання";
+    }
+
+    function handleSelectOption(selectedIdx) {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+
+      const q = state.questions[state.currentIndex];
+      const isCorrect = selectedIdx === q.correctIndex;
+
+      haptic(isCorrect ? "success" : "error");
+
+      state.userAnswers.push({
+        questionIndex: state.currentIndex,
+        selectedIndex: selectedIdx,
+        isCorrect
+      });
+
+      if (!isCorrect) {
+        state.mistakes.push({
+          question: q.question,
+          options: q.options,
+          correctIndex: q.correctIndex,
+          selectedIndex: selectedIdx,
+          explanation: q.explanation
+        });
+      }
+
+      const optionButtons = document.querySelectorAll("#quiz-options-list .option-btn");
+      optionButtons.forEach((btn, idx) => {
+        btn.disabled = true;
+        const iconSpan = btn.querySelector(".option-icon");
+        if (idx === q.correctIndex) {
+          btn.classList.add("correct");
+          iconSpan.textContent = "✓";
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.classList.add("wrong");
+          iconSpan.textContent = "✕";
+        }
+      });
+
+      if (q.explanation) {
+        document.getElementById("quiz-explanation").classList.add("visible");
+      }
+
+      document.getElementById("btn-next-question").classList.remove("hidden");
+    }
+
+    function goNextQuestion() {
+      haptic("light");
+      if (state.currentIndex < state.questions.length - 1) {
+        state.currentIndex += 1;
+        renderQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    /* ==================== ЕКРАН 3: РЕЗУЛЬТАТИ ТЕСТУ ==================== */
+    function finishQuiz() {
+      stopTimer();
+      const total = state.questions.length;
+      const correctCount = state.userAnswers.filter((a) => a.isCorrect).length;
+      const percent = Math.round((correctCount / total) * 100);
+      const avgSec = total > 0 ? Math.max(1, Math.round(state.elapsedSeconds / total)) : 0;
+      const points = correctCount * 10;
+
+      document.getElementById("res-header-sub").textContent =
+        `${state.selectedSubject.label} • ${state.selectedDifficulty.short}`;
+
+      const badge = document.getElementById("res-badge");
+      if (percent >= 80) {
+        badge.textContent = "Чудовий результат!";
+        badge.classList.remove("warn");
+      } else if (percent >= 50) {
+        badge.textContent = "Добрий результат!";
+        badge.classList.remove("warn");
+      } else {
+        badge.textContent = "Варто повторити!";
+        badge.classList.add("warn");
+      }
+
+      document.getElementById("res-percent").textContent = `${percent}%`;
+      document.getElementById("res-fraction").textContent = `${correctCount} / ${total} правильних`;
+
+      // Оновлення SVG кільця (довжина кола 2 * PI * 74 ≈ 464.96)
+      const circumference = 464.96;
+      const offset = circumference - (percent / 100) * circumference;
+      document.getElementById("res-ring-circle").style.strokeDashoffset = offset.toFixed(2);
+
+      document.getElementById("stat-total-time").textContent = formatTime(state.elapsedSeconds);
+      document.getElementById("stat-avg-time").textContent = `${avgSec} сек / питання`;
+      document.getElementById("stat-points").textContent = `+${points}`;
+
+      const mistakesBtn = document.getElementById("btn-review-mistakes");
+      const mistakesCount = state.mistakes.length;
+      if (mistakesCount > 0) {
+        mistakesBtn.classList.remove("hidden");
+        document.getElementById("btn-review-mistakes-text").textContent =
+          `Робота над помилками (${mistakesCount})`;
+      } else {
+        mistakesBtn.classList.add("hidden");
+      }
+
+      switchScreen("screen-results");
+    }
+
+    /* ==================== ЕКРАН 4: РОБОТА НАД ПОМИЛКАМИ ==================== */
+    function openMistakesReview() {
+      if (state.mistakes.length === 0) return;
+      haptic("light");
+      state.currentMistakeIndex = 0;
+      renderMistakeScreen();
+      switchScreen("screen-mistakes");
+    }
+
+    function renderMistakeScreen() {
+      const m = state.mistakes[state.currentMistakeIndex];
+      const totalMistakes = state.mistakes.length;
+
+      document.getElementById("mistake-header-sub").textContent =
+        `${state.selectedSubject.label} • Помилка ${state.currentMistakeIndex + 1} з ${totalMistakes}`;
+      document.getElementById("mistake-counter-pill").textContent =
+        `${state.currentMistakeIndex + 1} / ${totalMistakes}`;
+
+      document.getElementById("mistake-question-text").textContent = m.question;
+
+      const list = document.getElementById("mistake-options-list");
+      list.innerHTML = "";
+
+      m.options.forEach((optText, idx) => {
+        const card = document.createElement("div");
+        card.className = "option-btn";
+
+        const content = document.createElement("div");
+        content.className = "option-content";
+
+        const mainLine = document.createElement("span");
+        mainLine.textContent = `${LETTERS[idx]}. ${optText}`;
+        content.appendChild(mainLine);
+
+        const icon = document.createElement("span");
+        icon.className = "option-icon";
+
+        if (idx === m.selectedIndex) {
+          card.classList.add("wrong");
+          const tag = document.createElement("span");
+          tag.className = "option-tag";
+          tag.textContent = "Ваша відповідь";
+          content.appendChild(tag);
+          icon.textContent = "✕";
+        } else if (idx === m.correctIndex) {
+          card.classList.add("correct");
+          const tag = document.createElement("span");
+          tag.className = "option-tag";
+          tag.textContent = "Правильна відповідь";
+          content.appendChild(tag);
+          icon.textContent = "✓";
+        }
+
+        card.appendChild(content);
+        card.appendChild(icon);
+        list.appendChild(card);
+      });
+
+      document.getElementById("mistake-explanation-text").textContent =
+        m.explanation || "Пояснення для цього запитання відсутнє.";
+
+      const prevBtn = document.getElementById("btn-prev-mistake");
+      prevBtn.style.opacity = state.currentMistakeIndex === 0 ? "0.45" : "1";
+      prevBtn.disabled = state.currentMistakeIndex === 0;
+
+      const nextBtn = document.getElementById("btn-next-mistake");
+      nextBtn.textContent =
+        state.currentMistakeIndex === totalMistakes - 1 ? "До результатів" : "Наступна помилка";
+    }
+
+    /* Прив'язка всіх кнопок навігації */
+    document.getElementById("btn-start-test").addEventListener("click", startQuiz);
+    document.getElementById("btn-next-question").addEventListener("click", goNextQuestion);
+
+    document.getElementById("btn-quiz-back").addEventListener("click", () => {
+      haptic("light");
+      stopTimer();
+      switchScreen("screen-home");
+    });
+
+    document.getElementById("btn-res-back").addEventListener("click", () => {
+      haptic("light");
+      switchScreen("screen-home");
+    });
+
+    document.getElementById("btn-go-home").addEventListener("click", () => {
+      haptic("light");
+      switchScreen("screen-home");
+    });
+
+    document.getElementById("btn-save-bookmark").addEventListener("click", () => {
+      haptic("success");
+      try {
+        const saved = JSON.parse(localStorage.getItem("med_quiz_history") || "[]");
+        saved.push({
+          subject: state.selectedSubject.label,
+          difficulty: state.selectedDifficulty.short,
+          score: document.getElementById("res-percent").textContent,
+          date: new Date().toISOString()
+        });
+        localStorage.setItem("med_quiz_history", JSON.stringify(saved));
+      } catch (_) {}
+      showToast("Результат збережено в історію!");
+    });
+
+    document.getElementById("btn-review-mistakes").addEventListener("click", openMistakesReview);
+
+    document.getElementById("btn-mistake-back").addEventListener("click", () => {
+      haptic("light");
+      switchScreen("screen-results");
+    });
+
+    document.getElementById("btn-prev-mistake").addEventListener("click", () => {
+      if (state.currentMistakeIndex > 0) {
+        haptic("light");
+        state.currentMistakeIndex -= 1;
+        renderMistakeScreen();
+      }
+    });
+
+    document.getElementById("btn-next-mistake").addEventListener("click", () => {
+      haptic("light");
+      if (state.currentMistakeIndex < state.mistakes.length - 1) {
+        state.currentMistakeIndex += 1;
+        renderMistakeScreen();
+      } else {
+        switchScreen("screen-results");
+      }
+    });
+
+    /* Перший рендер головного меню */
+    renderHomeMenu();
+  </script>
+</body>
+</html>
