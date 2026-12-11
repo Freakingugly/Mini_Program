@@ -735,6 +735,196 @@
       transform: translateX(-50%) translateY(0);
     }
 
+
+    /* ==================== ПРОФІЛЬ ТА СТАТИСТИКА ==================== */
+    .profile-entry {
+      position: absolute;
+      z-index: 5;
+      top: calc(18px + var(--tg-safe-top));
+      right: clamp(16px, 4vw, 28px);
+      width: 48px;
+      height: 48px;
+      border: 2px solid rgba(255,255,255,.9);
+      border-radius: 50%;
+      background: linear-gradient(135deg,#fff 0%,#ffe1c5 100%);
+      box-shadow: 0 5px 18px rgba(30,34,41,.13);
+      display: grid;
+      place-items: center;
+      font-size: 27px;
+      cursor: pointer;
+      transition: transform .16s ease;
+    }
+    .profile-entry:active { transform: scale(.93); }
+    .profile-screen {
+      padding-top: calc(18px + var(--tg-safe-top));
+      gap: 14px;
+    }
+    .profile-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      min-height: 190px;
+      padding: 22px 20px;
+      background: linear-gradient(135deg,rgba(255,255,255,.78),rgba(255,255,255,.48));
+      border: 1px solid rgba(255,255,255,.75);
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(12px);
+    }
+    .profile-avatar {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 43px;
+      background: #cbd5df;
+      border: 3px solid rgba(255,255,255,.9);
+    }
+    .profile-meta {
+      max-width: calc(100% - 86px);
+      font-size: 12px;
+      line-height: 1.8;
+      color: #424650;
+    }
+    .profile-hero h2 {
+      margin-top: 26px;
+      font-family: Georgia,serif;
+      font-size: 21px;
+      font-weight: 500;
+      text-align: center;
+      color: #242630;
+    }
+    .profile-section-title {
+      font-size: 18px;
+      font-weight: 750;
+      text-align: center;
+      margin: 4px 0 2px;
+    }
+    .profile-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 10px;
+    }
+    .profile-summary {
+      background: rgba(255,255,255,.88);
+      border-radius: 18px;
+      padding: 14px 12px;
+      box-shadow: var(--shadow-soft);
+    }
+    .profile-summary strong {
+      display: block;
+      font-size: 22px;
+      margin-bottom: 4px;
+    }
+    .profile-summary span {
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .profile-stat-list, .mistake-catalog-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .profile-stat-card {
+      width: 100%;
+      text-align: left;
+      border: 1px solid rgba(255,255,255,.9);
+      border-radius: 18px;
+      background: rgba(255,255,255,.9);
+      padding: 14px;
+      box-shadow: var(--shadow-soft);
+      cursor: pointer;
+      color: var(--text-main);
+      font-family: inherit;
+    }
+    .profile-stat-card:active, .catalog-mistake:active { transform: scale(.99); }
+    .profile-stat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .profile-stat-sub {
+      color: var(--text-muted);
+      font-size: 11px;
+      margin-top: 4px;
+    }
+    .profile-stat-values {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .profile-stat-values span {
+      background: #f3f5f8;
+      border-radius: 11px;
+      padding: 8px 5px;
+      text-align: center;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .profile-stat-values b {
+      display: block;
+      color: var(--text-main);
+      font-size: 15px;
+      margin-bottom: 3px;
+    }
+    .profile-empty {
+      text-align: center;
+      color: var(--text-muted);
+      background: rgba(255,255,255,.78);
+      padding: 24px 18px;
+      border-radius: 20px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .catalog-mistake {
+      width: 100%;
+      border: 0;
+      border-radius: 17px;
+      background: rgba(255,255,255,.92);
+      padding: 14px;
+      text-align: left;
+      font: inherit;
+      color: var(--text-main);
+      box-shadow: var(--shadow-soft);
+      cursor: pointer;
+    }
+    .catalog-mistake strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.4;
+      margin-bottom: 7px;
+    }
+    .catalog-mistake span {
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+    .catalog-mistake em {
+      display: block;
+      color: var(--red-text);
+      font-style: normal;
+      font-size: 11px;
+      margin-top: 6px;
+    }
+    .screen-scroll-content {
+      overflow-y: auto;
+      min-height: 0;
+      padding: 2px 2px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .profile-screen .bottom-actions, #screen-catalog .bottom-actions {
+      padding-top: 4px;
+    }
+
     /* Адаптація під широкі екрани (ПК / планшет) */
     @media (min-width: 600px) {
       .subject-pill, .diff-card {
@@ -797,6 +987,7 @@
 
     <!-- ==================== ЕКРАН 1: ГОЛОВНЕ МЕНЮ ==================== -->
     <section id="screen-home" class="screen home-screen active">
+      <button id="btn-open-profile" class="profile-entry" type="button" aria-label="Відкрити профіль" title="Профіль">👩🏻‍⚕️</button>
       <div class="columns-grid">
         <!-- Ліва колонка: Предмет -->
         <div>
@@ -960,6 +1151,44 @@
         </div>
       </div>
     </section>
+
+    <!-- ==================== ЕКРАН 5: ПРОФІЛЬ ==================== -->
+    <section id="screen-profile" class="screen profile-screen">
+      <div class="topbar">
+        <button id="btn-profile-back" class="icon-back-btn" type="button" aria-label="Назад">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="topbar-center"><div class="topbar-title">Мій профіль</div><div class="topbar-subtitle">Особиста статистика</div></div>
+        <div style="width:36px"></div>
+      </div>
+      <div class="profile-hero">
+        <div class="profile-avatar">👩🏻‍⚕️</div>
+        <div class="profile-meta">
+          <div>Дата першого входу: <b id="profile-first-date">—</b></div>
+          <div>Час проходження тестів: <b id="profile-total-time">00:00</b></div>
+          <div>Кількість спроб: <b id="profile-total-attempts">0</b></div>
+        </div>
+        <h2>Статистика тестів</h2>
+      </div>
+      <div class="profile-summary-grid">
+        <div class="profile-summary"><strong id="profile-summary-tests">0</strong><span>Пройдено тестів</span></div>
+        <div class="profile-summary"><strong id="profile-summary-points">0</strong><span>Середній бал</span></div>
+      </div>
+      <div class="profile-section-title">Мої результати</div>
+      <div id="profile-stat-list" class="screen-scroll-content"></div>
+    </section>
+
+    <!-- ==================== ЕКРАН 6: КАТАЛОГ ПОМИЛОК ==================== -->
+    <section id="screen-catalog" class="screen">
+      <div class="topbar">
+        <button id="btn-catalog-back" class="icon-back-btn" type="button" aria-label="Назад до профілю">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="topbar-center"><div class="topbar-title">Каталог помилок</div><div id="catalog-header-sub" class="topbar-subtitle">Предмет • Рівень</div></div>
+        <div style="width:36px"></div>
+      </div>
+      <div id="catalog-mistake-list" class="screen-scroll-content" style="flex:1"></div>
+    </section>
   </div>
 
   <div id="toast" class="toast">Результат збережено!</div>
@@ -1109,7 +1338,10 @@
       mistakes: [],
       currentMistakeIndex: 0,
       elapsedSeconds: 0,
-      timerInterval: null
+      timerInterval: null,
+      catalogMistakes: [],
+      catalogReturnScreen: "screen-profile",
+      profileOpenedAt: Date.now()
     };
 
     /* Ініціалізація Telegram WebApp SDK + повноекранний режим (телефон і ПК) */
@@ -1359,6 +1591,153 @@
       }
     }
 
+    /* ==================== ІСТОРІЯ ТЕСТІВ ТА ПРОФІЛЬ ==================== */
+    const HISTORY_KEY = "med_quiz_history_v2";
+    const PROFILE_KEY = "med_quiz_profile_v1";
+
+    function readHistory() {
+      try {
+        const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        return Array.isArray(value) ? value : [];
+      } catch (_) { return []; }
+    }
+
+    function saveCompletedAttempt(correctCount, total, points) {
+      const history = readHistory();
+      const attempt = {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2,8)}`,
+        subjectId: state.selectedSubject.id,
+        subject: state.selectedSubject.label,
+        difficultyId: state.selectedDifficulty.id,
+        difficulty: state.selectedDifficulty.short,
+        score: total ? Math.round(correctCount / total * 100) : 0,
+        points,
+        correctCount,
+        total,
+        elapsedSeconds: state.elapsedSeconds,
+        date: new Date().toISOString(),
+        mistakes: state.mistakes.map(m => ({
+          question: m.question,
+          options: [...m.options],
+          correctIndex: m.correctIndex,
+          selectedIndex: m.selectedIndex,
+          explanation: m.explanation || ""
+        }))
+      };
+      history.push(attempt);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+        if (!localStorage.getItem(PROFILE_KEY)) {
+          localStorage.setItem(PROFILE_KEY, new Date().toISOString());
+        }
+      } catch (_) {
+        showToast("Не вдалося зберегти історію на пристрої");
+      }
+    }
+
+    function openProfile() {
+      haptic("light");
+      renderProfile();
+      switchScreen("screen-profile");
+    }
+
+    function renderProfile() {
+      const history = readHistory();
+      const firstSaved = localStorage.getItem(PROFILE_KEY);
+      const firstDate = firstSaved || (history.length ? history[0].date : null);
+      document.getElementById("profile-first-date").textContent =
+        firstDate ? new Date(firstDate).toLocaleDateString("uk-UA") : "Ще немає даних";
+      const totalSeconds = history.reduce((sum, a) => sum + (Number(a.elapsedSeconds) || 0), 0);
+      document.getElementById("profile-total-time").textContent = formatTime(totalSeconds);
+      document.getElementById("profile-total-attempts").textContent = history.length;
+      document.getElementById("profile-summary-tests").textContent = history.length;
+      const average = history.length
+        ? Math.round(history.reduce((sum, a) => sum + (Number(a.points) || 0), 0) / history.length)
+        : 0;
+      document.getElementById("profile-summary-points").textContent = average;
+
+      const groups = new Map();
+      history.forEach(attempt => {
+        const key = `${attempt.subjectId}::${attempt.difficultyId}`;
+        if (!groups.has(key)) groups.set(key, { ...attempt, attempts: 0, pointsSum: 0, scoreSum: 0, mistakes: [] });
+        const group = groups.get(key);
+        group.attempts += 1;
+        group.pointsSum += Number(attempt.points) || 0;
+        group.scoreSum += Number(attempt.score) || 0;
+        (attempt.mistakes || []).forEach(m => group.mistakes.push({ ...m, date: attempt.date }));
+      });
+
+      const list = document.getElementById("profile-stat-list");
+      list.innerHTML = "";
+      if (!groups.size) {
+        const empty = document.createElement("div");
+        empty.className = "profile-empty";
+        empty.textContent = "Тут з’явиться статистика після першого завершеного тесту. Кожен предмет і рівень складності матиме власну історію.";
+        list.appendChild(empty);
+        return;
+      }
+
+      [...groups.entries()].forEach(([key, group]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "profile-stat-card";
+        const avgPoints = Math.round(group.pointsSum / group.attempts);
+        const avgScore = Math.round(group.scoreSum / group.attempts);
+        button.innerHTML = `
+          <div class="profile-stat-head"><span></span><span>›</span></div>
+          <div class="profile-stat-sub"></div>
+          <div class="profile-stat-values">
+            <span><b>${group.attempts}</b>спроб</span>
+            <span><b>${avgPoints}</b>середній бал</span>
+            <span><b>${avgScore}%</b>середній результат</span>
+          </div>`;
+        button.querySelector(".profile-stat-head span:first-child").textContent = group.subject;
+        button.querySelector(".profile-stat-sub").textContent =
+          `${group.difficulty} · ${group.mistakes.length} неправильних відповідей`;
+        button.addEventListener("click", () => openMistakeCatalog(key, group));
+        list.appendChild(button);
+      });
+    }
+
+    function openMistakeCatalog(key, group) {
+      haptic("light");
+      state.catalogMistakes = group.mistakes;
+      state.catalogReturnScreen = "screen-profile";
+      document.getElementById("catalog-header-sub").textContent =
+        `${group.subject} • ${group.difficulty}`;
+      const list = document.getElementById("catalog-mistake-list");
+      list.innerHTML = "";
+      if (!group.mistakes.length) {
+        const empty = document.createElement("div");
+        empty.className = "profile-empty";
+        empty.textContent = "У цьому тесті поки немає неправильних відповідей. Чудовий результат!";
+        list.appendChild(empty);
+      } else {
+        group.mistakes.forEach((mistake, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "catalog-mistake";
+          const question = document.createElement("strong");
+          question.textContent = `${index + 1}. ${mistake.question}`;
+          const date = document.createElement("span");
+          date.textContent = mistake.date ? new Date(mistake.date).toLocaleDateString("uk-UA") : "";
+          const answer = document.createElement("em");
+          answer.textContent = `Правильна відповідь: ${mistake.options[mistake.correctIndex] || "—"}`;
+          button.append(question, date, answer);
+          button.addEventListener("click", () => {
+            state.mistakes = state.catalogMistakes;
+            state.currentMistakeIndex = index;
+            state.selectedSubject = SUBJECTS.find(s => s.label === group.subject) || SUBJECTS[0];
+            renderMistakeScreen();
+            state.catalogReturnScreen = "screen-catalog";
+            switchScreen("screen-mistakes");
+          });
+          list.appendChild(button);
+        });
+      }
+      switchScreen("screen-catalog");
+    }
+
     /* ==================== ЕКРАН 3: РЕЗУЛЬТАТИ ТЕСТУ ==================== */
     function finishQuiz() {
       stopTimer();
@@ -1367,6 +1746,7 @@
       const percent = Math.round((correctCount / total) * 100);
       const avgSec = total > 0 ? Math.max(1, Math.round(state.elapsedSeconds / total)) : 0;
       const points = correctCount * 10;
+      saveCompletedAttempt(correctCount, total, points);
 
       document.getElementById("res-header-sub").textContent =
         `${state.selectedSubject.label} • ${state.selectedDifficulty.short}`;
@@ -1517,7 +1897,11 @@
 
     document.getElementById("btn-mistake-back").addEventListener("click", () => {
       haptic("light");
-      switchScreen("screen-results");
+      if (state.catalogReturnScreen === "screen-catalog") {
+        switchScreen("screen-catalog");
+      } else {
+        switchScreen("screen-results");
+      }
     });
 
     document.getElementById("btn-prev-mistake").addEventListener("click", () => {
@@ -1534,9 +1918,27 @@
         state.currentMistakeIndex += 1;
         renderMistakeScreen();
       } else {
-        switchScreen("screen-results");
+        switchScreen(state.catalogReturnScreen === "screen-catalog" ? "screen-catalog" : "screen-results");
       }
     });
+
+    document.getElementById("btn-open-profile").addEventListener("click", openProfile);
+    document.getElementById("btn-profile-back").addEventListener("click", () => {
+      haptic("light");
+      switchScreen("screen-home");
+    });
+    document.getElementById("btn-catalog-back").addEventListener("click", () => {
+      haptic("light");
+      renderProfile();
+      switchScreen("screen-profile");
+    });
+
+    /* Фіксуємо перший вхід на цьому пристрої */
+    try {
+      if (!localStorage.getItem(PROFILE_KEY)) {
+        localStorage.setItem(PROFILE_KEY, new Date().toISOString());
+      }
+    } catch (_) {}
 
     /* Перший рендер головного меню */
     renderHomeMenu();
