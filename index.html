@@ -1767,7 +1767,8 @@
 
   <div id="toast" class="toast">Результат збережено!</div>
 
-  <script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
     /**
      * ============================================================================
      * БАЗА ТЕСТІВ (TEST_BANK) — СЮДИ МИ БУДЕМО ДОДАВАТИ ВАШІ ТЕСТИ
@@ -19570,6 +19571,39 @@
 
     /* Ініціалізація Telegram WebApp SDK + повноекранний режим (телефон і ПК) */
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+    const SUPABASE_URL = "https://ispgwamqnlkqlnjpxtuo.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fEUBEK1UTwfkAkfcmJpssg_ddNp40Y_";
+    window.__miniAppSupabase = window.supabase?.createClient
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+      : null;
+
+    async function authenticateTelegramMiniApp() {
+      if (!tg || !tg.initData || !window.__miniAppSupabase) return null;
+      try {
+        const { data, error } = await window.__miniAppSupabase.functions.invoke("telegram-auth", {
+          body: { initData: tg.initData }
+        });
+        if (error) throw error;
+        if (!data?.session?.access_token || !data?.session?.refresh_token) {
+          throw new Error("Сервер не повернув сесію користувача");
+        }
+        const { error: sessionError } = await window.__miniAppSupabase.auth.setSession(data.session);
+        if (sessionError) throw sessionError;
+        window.__telegramUser = data.user || null;
+        window.dispatchEvent(new CustomEvent("telegram-authenticated", { detail: data.user || null }));
+        return data.user || null;
+      } catch (error) {
+        console.error("Telegram authentication failed:", error);
+        window.dispatchEvent(new CustomEvent("telegram-auth-error", {
+          detail: error?.message || "Не вдалося увійти через Telegram"
+        }));
+        return null;
+      }
+    }
+
+    window.__telegramAuthReady = Promise.resolve().then(authenticateTelegramMiniApp);
+
 
     function enableTelegramFullscreen() {
       if (!tg) return;
