@@ -86,40 +86,42 @@ alter table public.custom_tests enable row level security;
 alter table public.test_attempts enable row level security;
 alter table public.moderation_audit enable row level security;
 
+drop policy if exists "profile self or authorized read" on public.profiles;
 create policy "profile self or authorized read" on public.profiles for select to authenticated
 using(id=auth.uid() or public.has_permission('profile.read_all'));
-create policy "profile self or moderator update" on public.profiles for update to authenticated
-using(id=auth.uid() or public.has_permission('profile.suspend'))
-with check(id=auth.uid() or public.has_permission('profile.suspend'));
+drop policy if exists "profile self or moderator update" on public.profiles;
+drop policy if exists "read own roles or admin" on public.user_roles;
 create policy "read own roles or admin" on public.user_roles for select to authenticated
 using(user_id=auth.uid() or public.has_role('admin'));
+drop policy if exists "admin role management" on public.user_roles;
 create policy "admin role management" on public.user_roles for all to authenticated
 using(public.has_role('admin')) with check(public.has_role('admin'));
 create policy "signed in can read permission catalog" on public.role_permissions for select to authenticated using(true);
 
-create policy "published owner or moderator reads tests" on public.custom_tests for select to anon,authenticated
-using(is_published or owner_id=auth.uid() or public.has_permission('test.moderate'));
+drop policy if exists "published owner or moderator reads tests" on public.custom_tests;
+drop policy if exists "teacher creates own tests" on public.custom_tests;
 create policy "teacher creates own tests" on public.custom_tests for insert to authenticated
 with check(owner_id=auth.uid() and public.has_role('teacher') and public.is_active_user());
+drop policy if exists "owner or moderator updates tests" on public.custom_tests;
 create policy "owner or moderator updates tests" on public.custom_tests for update to authenticated
 using(owner_id=auth.uid() or public.has_permission('test.moderate'))
 with check(owner_id=auth.uid() or public.has_permission('test.moderate'));
+drop policy if exists "owner or moderator deletes tests" on public.custom_tests;
 create policy "owner or moderator deletes tests" on public.custom_tests for delete to authenticated
 using(owner_id=auth.uid() or public.has_permission('test.moderate'));
 
+drop policy if exists "student teacher or moderator reads attempts" on public.test_attempts;
 create policy "student teacher or moderator reads attempts" on public.test_attempts for select to authenticated
 using(student_user_id=auth.uid()
  or exists(select 1 from public.custom_tests t where t.id=test_id and t.owner_id=auth.uid())
  or public.has_permission('attempt.read_all'));
-create policy "signed in student submits own attempt" on public.test_attempts for insert to authenticated
-with check(student_user_id=auth.uid() and public.is_active_user()
- and exists(select 1 from public.custom_tests t where t.id=test_id and t.is_published and t.allow_account));
+drop policy if exists "signed in student submits own attempt" on public.test_attempts;
 -- Guest submissions and account deletion must go through privileged Edge Functions.
 -- Do not grant anonymous INSERT or place the service_role key in frontend code.
+drop policy if exists "authorized staff reads audit" on public.moderation_audit;
 create policy "authorized staff reads audit" on public.moderation_audit for select to authenticated
 using(public.has_permission('audit.read'));
-create policy "authorized staff writes audit" on public.moderation_audit for insert to authenticated
-with check(actor_id=auth.uid() and public.has_permission('audit.read'));
+drop policy if exists "authorized staff writes audit" on public.moderation_audit;
 
 -- After creating your own account, obtain its UUID from Authentication > Users.
 -- Run this separately in SQL Editor, replacing the placeholder with YOUR UUID:
@@ -139,3 +141,70 @@ $$;
 drop trigger if exists guard_profile_status_trigger on public.profiles;
 create trigger guard_profile_status_trigger before update on public.profiles
 for each row execute procedure public.guard_profile_status();
+
+-- Security hardening: sensitive data is served only through trusted server functions.
+-- Direct browser reads of custom_tests are disabled because questions contain answer keys.
+revoke all on public.custom_tests from anon, authenticated;
+revoke all on public.test_attempts from anon, authenticated;
+revoke insert, update, delete on public.profiles from anon, authenticated;
+revoke insert on public.moderation_audit from anon, authenticated;
+
+-- Students receive only prompt/options via this RPC; answer keys and explanations never leave the server.
+-- Custom question JSON contract: each item is an object with "prompt" (string)
+-- and "options" (array of strings). Correct answers are stored separately as
+-- "correct_index" but are never returned by this function.
+create or replace function public.get_published_test(p_share_token text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'id', t.id,
+    'title', t.title,
+    'description', t.description,
+    'time_limit_seconds', t.time_limit_seconds,
+    'questions', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'prompt', q.value->'prompt',
+          'options', q.value->'options'
+        ) order by q.ordinality
+      )
+      from jsonb_array_elements(t.questions) with ordinality as q(value, ordinality)
+    ), '[]'::jsonb)
+  )
+  from public.custom_tests t
+  where t.share_token = p_share_token
+    and t.is_published = true
+    and ((auth.uid() is null and t.allow_guest = true)
+      or (auth.uid() is not null and t.allow_account = true));
+$$;
+revoke all on function public.get_published_test(text) from public;
+grant execute on function public.get_published_test(text) to anon, authenticated;
+
+-- A test's owner cannot be reassigned through ordinary updates.
+create or replace function public.prevent_test_owner_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.owner_id is distinct from old.owner_id
+     and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role'
+     and not public.has_role('admin') then
+    raise exception 'Test owner cannot be changed';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists prevent_test_owner_change_trigger on public.custom_tests;
+create trigger prevent_test_owner_change_trigger
+before update on public.custom_tests
+for each row execute procedure public.prevent_test_owner_change();
+
+-- Profile status changes, result submissions, audit writes, account deletion,
+-- and role grants must be performed by trusted Edge Functions with service-side
+-- authorization and audit logging. Never expose service_role in browser code.
