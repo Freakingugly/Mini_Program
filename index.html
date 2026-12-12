@@ -1072,6 +1072,27 @@
       font-weight: 800;
     }
     .profile-favorites-arrow { color: var(--text-muted); font-size: 24px; line-height: 1; }
+    .profile-achievements {
+      padding: 16px; border-radius: 20px;
+      background: linear-gradient(135deg,rgba(255,255,255,.97),rgba(255,239,224,.9));
+      border: 1px solid rgba(255,255,255,.95); box-shadow: var(--shadow-soft);
+    }
+    .profile-achievements-top { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .profile-achievements-top div { display:flex; flex-direction:column; gap:3px; }
+    .profile-achievements-top strong { font-size:14px; }
+    .profile-achievements-top small,.profile-xp-next { color:var(--text-muted); font-size:11px; }
+    .profile-achievements-top>b { color:#94651d; font-size:14px; }
+    .profile-xp-track { height:9px; border-radius:99px; overflow:hidden; background:#f0e5d8; margin-top:13px; }
+    .profile-xp-fill { height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,#ff8eae,#ffc95c); transition:width .25s ease; }
+    .profile-xp-next { margin-top:6px; }
+    .profile-achievements-title { font-size:12px; font-weight:750; margin:15px 0 9px; }
+    .profile-achievements-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .profile-achievement { display:flex; align-items:center; gap:8px; min-width:0; padding:9px; border-radius:13px; background:rgba(255,255,255,.78); }
+    .profile-achievement.locked { opacity:.48; filter:grayscale(1); }
+    .profile-achievement-icon { font-size:20px; }
+    .profile-achievement-copy { min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .profile-achievement-copy strong { font-size:10px; line-height:1.25; }
+    .profile-achievement-copy small { color:var(--text-muted); font-size:9px; }
     .question-search-input,.question-search-filters select {
       width:100%; border:1px solid #eadfe2; border-radius:16px; padding:13px 15px;
       background:rgba(255,255,255,.94); color:var(--text-main); font:inherit; outline:none;
@@ -1360,6 +1381,16 @@
         <span id="profile-favorites-count" class="profile-favorites-count">0</span>
         <span class="profile-favorites-arrow">›</span>
       </button>
+      <section class="profile-achievements">
+        <div class="profile-achievements-top">
+          <div><strong>🏆 Мій прогрес</strong><small id="profile-level-label">Рівень 1</small></div>
+          <b id="profile-xp-total">0 XP</b>
+        </div>
+        <div class="profile-xp-track"><div id="profile-xp-fill" class="profile-xp-fill"></div></div>
+        <div id="profile-xp-next" class="profile-xp-next">Ще 200 XP до наступного рівня</div>
+        <div class="profile-achievements-title">Досягнення</div>
+        <div id="profile-achievements-list" class="profile-achievements-list"></div>
+      </section>
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
     </section>
@@ -19847,6 +19878,41 @@
       switchScreen("screen-profile");
     }
 
+    function renderProfileAchievements(history) {
+      const totalXp = history.reduce((sum, attempt) => sum + (Number(attempt.points) || 0), 0);
+      const level = Math.floor(totalXp / 200) + 1;
+      const progress = totalXp % 200;
+      document.getElementById("profile-level-label").textContent = `Рівень ${level}`;
+      document.getElementById("profile-xp-total").textContent = `${totalXp} XP`;
+      document.getElementById("profile-xp-fill").style.width = `${Math.round(progress / 2)}%`;
+      document.getElementById("profile-xp-next").textContent =
+        `${200 - progress} XP до рівня ${level + 1}`;
+
+      const average = history.length
+        ? Math.round(history.reduce((sum, attempt) => sum + (Number(attempt.score) || 0), 0) / history.length)
+        : 0;
+      const perfect = history.some(attempt => Number(attempt.score) === 100);
+      const definitions = [
+        {icon:"🌱",name:"Перший крок",detail:"Завершіть перший тест",earned:history.length >= 1},
+        {icon:"📚",name:"Наполегливість",detail:"Завершіть 5 тестів",earned:history.length >= 5},
+        {icon:"🎓",name:"Дослідник",detail:"Завершіть 10 тестів",earned:history.length >= 10},
+        {icon:"💯",name:"Без помилок",detail:"Отримайте 100% в тесті",earned:perfect},
+        {icon:"🔥",name:"Впевнені знання",detail:"Середній результат від 80% (3+ тести)",earned:history.length >= 3 && average >= 80}
+      ];
+      const list = document.getElementById("profile-achievements-list");
+      list.innerHTML = "";
+      definitions.forEach(item => {
+        const card = document.createElement("div");
+        card.className = `profile-achievement${item.earned ? "" : " locked"}`;
+        const icon = document.createElement("span");
+        icon.className = "profile-achievement-icon"; icon.textContent = item.icon;
+        const copy = document.createElement("span"); copy.className = "profile-achievement-copy";
+        const name = document.createElement("strong"); name.textContent = item.name;
+        const detail = document.createElement("small"); detail.textContent = item.earned ? "Відкрито!" : item.detail;
+        copy.append(name,detail); card.append(icon,copy); list.appendChild(card);
+      });
+    }
+
     function renderProfile() {
       const history = readHistory();
       const firstSaved = localStorage.getItem(PROFILE_KEY);
@@ -19862,6 +19928,7 @@
         : 0;
       document.getElementById("profile-summary-points").textContent = average;
       document.getElementById("profile-favorites-count").textContent = readFavorites().length;
+      renderProfileAchievements(history);
 
       const groups = new Map();
       history.forEach(attempt => {
