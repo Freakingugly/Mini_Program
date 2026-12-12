@@ -8143,6 +8143,50 @@
       }
     }
 
+    // Перемішуємо варіанти для кожної нової спроби, не змінюючи оригінальну базу.
+    function shuffleQuestionOptions(question, previousCorrectIndex = null) {
+      const indexedOptions = question.options.map((text, originalIndex) => ({
+        text,
+        isCorrect: originalIndex === question.correctIndex
+      }));
+
+      for (let i = indexedOptions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indexedOptions[i], indexedOptions[j]] = [indexedOptions[j], indexedOptions[i]];
+      }
+
+      let correctIndex = indexedOptions.findIndex(option => option.isCorrect);
+
+      // Якщо позиція правильної відповіді збіглася з попередньою спробою,
+      // міняємо її місцями з іншим варіантом.
+      if (previousCorrectIndex !== null &&
+          indexedOptions.length > 1 &&
+          correctIndex === previousCorrectIndex) {
+        let swapIndex = Math.floor(Math.random() * (indexedOptions.length - 1));
+        if (swapIndex >= correctIndex) swapIndex += 1;
+        [indexedOptions[correctIndex], indexedOptions[swapIndex]] =
+          [indexedOptions[swapIndex], indexedOptions[correctIndex]];
+        correctIndex = swapIndex;
+      }
+
+      return {
+        ...question,
+        options: indexedOptions.map(option => option.text),
+        correctIndex
+      };
+    }
+
+    // Видаляємо службовий англомовний дисклеймер із тексту пояснення.
+    function cleanExplanation(explanation) {
+      if (!explanation) return "";
+      return String(explanation)
+        .replace(/\s*This is for informational purposes only\.?\s*/gi, " ")
+        .replace(/\s*For medical advice or diagnosis,\s*consult a professional\.?\s*/gi, " ")
+        .replace(/\s*AI responses may include mistakes\.?\s*/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
     function startQuiz() {
       haptic("medium");
       const bankList =
@@ -8150,10 +8194,31 @@
           TEST_BANK[state.selectedSubject.id][state.selectedDifficulty.id]) ||
         [];
 
-      state.questions =
+      const sourceQuestions =
         bankList.length > 0
           ? bankList
           : getDemoFallbackQuestions(state.selectedSubject.label, state.selectedDifficulty.short);
+
+      // Запам'ятовуємо позиції правильних відповідей, щоб у наступній
+      // спробі вони гарантовано не залишалися на тому самому місці.
+      const positionsKey = "med_quiz_last_correct_positions_v1";
+      let previousPositions = {};
+      try {
+        previousPositions = JSON.parse(localStorage.getItem(positionsKey) || "{}") || {};
+      } catch (_) {}
+
+      const nextPositions = {};
+      state.questions = sourceQuestions.map((question, index) => {
+        const questionKey = `${state.selectedSubject.id}:${state.selectedDifficulty.id}:${index}`;
+        const previous = Number.isInteger(previousPositions[questionKey])
+          ? previousPositions[questionKey]
+          : null;
+        const shuffled = shuffleQuestionOptions(question, previous);
+        nextPositions[questionKey] = shuffled.correctIndex;
+        return shuffled;
+      });
+
+      try { localStorage.setItem(positionsKey, JSON.stringify(nextPositions)); } catch (_) {}
 
       state.currentIndex = 0;
       state.userAnswers = [];
@@ -8202,7 +8267,7 @@
 
       const explainBox = document.getElementById("quiz-explanation");
       explainBox.classList.remove("visible");
-      document.getElementById("quiz-explanation-text").textContent = q.explanation || "";
+      document.getElementById("quiz-explanation-text").textContent = cleanExplanation(q.explanation);
 
       const nextBtn = document.getElementById("btn-next-question");
       nextBtn.classList.add("hidden");
@@ -8231,7 +8296,7 @@
           options: q.options,
           correctIndex: q.correctIndex,
           selectedIndex: selectedIdx,
-          explanation: q.explanation
+          explanation: cleanExplanation(q.explanation)
         });
       }
 
@@ -8295,7 +8360,7 @@
           options: [...m.options],
           correctIndex: m.correctIndex,
           selectedIndex: m.selectedIndex,
-          explanation: m.explanation || ""
+          explanation: cleanExplanation(m.explanation)
         }))
       };
       history.push(attempt);
@@ -8605,7 +8670,7 @@
       });
 
       document.getElementById("mistake-explanation-text").textContent =
-        m.explanation || "Пояснення для цього запитання відсутнє.";
+        cleanExplanation(m.explanation) || "Пояснення для цього запитання відсутнє.";
 
       const prevBtn = document.getElementById("btn-prev-mistake");
       prevBtn.style.opacity = state.currentMistakeIndex === 0 ? "0.45" : "1";
