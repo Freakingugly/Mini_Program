@@ -1,0 +1,126 @@
+create extension if not exists pgcrypto;
+create table if not exists public.profiles (
+ id uuid primary key references auth.users(id) on delete cascade,
+ display_name text not null default '',
+ status text not null default 'active' check (status in ('active','suspended')),
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create table if not exists public.user_roles (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ role text not null check (role in ('student','teacher','moderator','admin')),
+ granted_by uuid references auth.users(id) on delete set null,
+ created_at timestamptz not null default now(), primary key(user_id,role)
+);
+create table if not exists public.role_permissions (
+ role text not null check (role in ('student','teacher','moderator','admin')),
+ permission text not null, primary key(role,permission)
+);
+insert into public.role_permissions(role,permission) values
+ ('student','profile.read_self'),('student','attempt.create_self'),('student','attempt.read_self'),
+ ('teacher','test.create'),('teacher','test.manage_own'),('teacher','attempt.read_own_tests'),
+ ('moderator','profile.read_all'),('moderator','profile.suspend'),('moderator','test.moderate'),
+ ('moderator','attempt.read_all'),('moderator','audit.read'),('admin','*') on conflict do nothing;
+create table if not exists public.custom_tests (
+ id uuid primary key default gen_random_uuid(),
+ owner_id uuid not null references auth.users(id) on delete restrict,
+ title text not null check(char_length(title) between 1 and 160),
+ description text not null default '', questions jsonb not null default '[]'::jsonb check(jsonb_typeof(questions)='array'),
+ share_token text not null unique default encode(gen_random_bytes(24),'hex'),
+ is_published boolean not null default false, allow_guest boolean not null default true,
+ allow_account boolean not null default true,
+ time_limit_seconds integer check(time_limit_seconds is null or time_limit_seconds between 60 and 86400),
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create table if not exists public.test_attempts (
+ id uuid primary key default gen_random_uuid(),
+ test_id uuid not null references public.custom_tests(id) on delete cascade,
+ student_user_id uuid references auth.users(id) on delete set null,
+ guest_name text, guest_group text,
+ score_percent numeric(5,2) not null check(score_percent between 0 and 100),
+ correct_count integer not null check(correct_count>=0),
+ total_count integer not null check(total_count>=0 and correct_count<=total_count),
+ elapsed_seconds integer not null check(elapsed_seconds>=0),
+ answers jsonb not null default '[]'::jsonb, submitted_at timestamptz not null default now(),
+ constraint attempt_has_identity check(student_user_id is not null or nullif(trim(guest_name),'') is not null)
+);
+create table if not exists public.moderation_audit (
+ id bigint generated always as identity primary key,
+ actor_id uuid references auth.users(id) on delete set null,
+ action text not null, target_user_id uuid references auth.users(id) on delete set null,
+ target_test_id uuid references public.custom_tests(id) on delete set null,
+ details jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
+);
+create index if not exists custom_tests_owner_idx on public.custom_tests(owner_id);
+create index if not exists test_attempts_test_idx on public.test_attempts(test_id);
+create index if not exists test_attempts_student_idx on public.test_attempts(student_user_id);
+create index if not exists moderation_audit_target_idx on public.moderation_audit(target_user_id,created_at desc);
+
+create or replace function public.has_role(r text) returns boolean
+language sql stable security definer set search_path=public as $$
+ select exists(select 1 from public.user_roles where user_id=auth.uid() and role=r);
+$$;
+create or replace function public.has_permission(p text) returns boolean
+language sql stable security definer set search_path=public as $$
+ select exists(select 1 from public.user_roles ur join public.role_permissions rp on rp.role=ur.role
+ where ur.user_id=auth.uid() and (rp.permission='*' or rp.permission=p));
+$$;
+create or replace function public.is_active_user() returns boolean
+language sql stable security definer set search_path=public as $$
+ select exists(select 1 from public.profiles where id=auth.uid() and status='active');
+$$;
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path=public as $$
+begin
+ insert into public.profiles(id,display_name) values(new.id,coalesce(new.raw_user_meta_data->>'display_name',''));
+ insert into public.user_roles(user_id,role) values(new.id,'student');
+ return new;
+end;
+$$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
+
+alter table public.profiles enable row level security;
+alter table public.user_roles enable row level security;
+alter table public.role_permissions enable row level security;
+alter table public.custom_tests enable row level security;
+alter table public.test_attempts enable row level security;
+alter table public.moderation_audit enable row level security;
+
+create policy "profile self or authorized read" on public.profiles for select to authenticated
+using(id=auth.uid() or public.has_permission('profile.read_all'));
+create policy "profile self or moderator update" on public.profiles for update to authenticated
+using(id=auth.uid() or public.has_permission('profile.suspend'))
+with check(id=auth.uid() or public.has_permission('profile.suspend'));
+create policy "read own roles or admin" on public.user_roles for select to authenticated
+using(user_id=auth.uid() or public.has_role('admin'));
+create policy "admin role management" on public.user_roles for all to authenticated
+using(public.has_role('admin')) with check(public.has_role('admin'));
+create policy "signed in can read permission catalog" on public.role_permissions for select to authenticated using(true);
+
+create policy "published owner or moderator reads tests" on public.custom_tests for select to anon,authenticated
+using(is_published or owner_id=auth.uid() or public.has_permission('test.moderate'));
+create policy "teacher creates own tests" on public.custom_tests for insert to authenticated
+with check(owner_id=auth.uid() and public.has_role('teacher') and public.is_active_user());
+create policy "owner or moderator updates tests" on public.custom_tests for update to authenticated
+using(owner_id=auth.uid() or public.has_permission('test.moderate'))
+with check(owner_id=auth.uid() or public.has_permission('test.moderate'));
+create policy "owner or moderator deletes tests" on public.custom_tests for delete to authenticated
+using(owner_id=auth.uid() or public.has_permission('test.moderate'));
+
+create policy "student teacher or moderator reads attempts" on public.test_attempts for select to authenticated
+using(student_user_id=auth.uid()
+ or exists(select 1 from public.custom_tests t where t.id=test_id and t.owner_id=auth.uid())
+ or public.has_permission('attempt.read_all'));
+create policy "signed in student submits own attempt" on public.test_attempts for insert to authenticated
+with check(student_user_id=auth.uid() and public.is_active_user()
+ and exists(select 1 from public.custom_tests t where t.id=test_id and t.is_published and t.allow_account));
+-- Guest submissions and account deletion must go through privileged Edge Functions.
+-- Do not grant anonymous INSERT or place the service_role key in frontend code.
+create policy "authorized staff reads audit" on public.moderation_audit for select to authenticated
+using(public.has_permission('audit.read'));
+create policy "authorized staff writes audit" on public.moderation_audit for insert to authenticated
+with check(actor_id=auth.uid() and public.has_permission('audit.read'));
+
+-- After creating your own account, obtain its UUID from Authentication > Users.
+-- Run this separately in SQL Editor, replacing the placeholder with YOUR UUID:
+-- insert into public.user_roles(user_id,role) values ('YOUR-USER-UUID','admin');
