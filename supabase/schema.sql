@@ -178,7 +178,8 @@ as $$
   from public.custom_tests t
   where t.share_token = p_share_token
     and t.is_published = true
-    and t.owner_id is not null;
+    and ((auth.uid() is null and t.allow_guest = true)
+      or (auth.uid() is not null and t.allow_account = true));
 $$;
 revoke all on function public.get_published_test(text) from public;
 grant execute on function public.get_published_test(text) to anon, authenticated;
