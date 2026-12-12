@@ -1371,6 +1371,19 @@
         </div>
         <h2>Статистика тестів</h2>
       </div>
+
+      <section class="theme-picker" aria-labelledby="theme-picker-title">
+        <div class="theme-picker-head"><span style="font-size:23px">🎨</span><div><strong id="theme-picker-title">Оформлення</strong><small>Оберіть тему для всього застосунку</small></div></div>
+        <div class="theme-grid" id="theme-grid">
+          <button class="theme-choice theme-light" type="button" data-theme-choice="light" aria-pressed="true"><span class="theme-swatch"></span><span class="theme-choice-copy">Світла — стандартна <span class="theme-choice-check">✓</span></span></button>
+          <button class="theme-choice theme-angel" type="button" data-theme-choice="angel" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Ангельська <span class="theme-choice-check">✓</span></span></button>
+          <button class="theme-choice theme-moon" type="button" data-theme-choice="moon" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Червоний місяць <span class="theme-choice-check">✓</span></span></button>
+          <button class="theme-choice theme-king" type="button" data-theme-choice="king" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Темний король <span class="theme-choice-check">✓</span></span></button>
+          <button class="theme-choice theme-fire" type="button" data-theme-choice="fire" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Вогняна душа <span class="theme-choice-check">✓</span></span></button>
+          <button class="theme-choice theme-pair" type="button" data-theme-choice="pair" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Червона пара <span class="theme-choice-check">✓</span></span></button>
+        </div>
+      </section>
+
       <div class="profile-summary-grid">
         <div class="profile-summary"><strong id="profile-summary-tests">0</strong><span>Пройдено тестів</span></div>
         <div class="profile-summary"><strong id="profile-summary-points">0</strong><span>Середній бал</span></div>
@@ -20266,6 +20279,29 @@
       renderProfile();
       switchScreen("screen-profile");
     });
+
+
+    /* Теми зберігаються локально на пристрої користувача */
+    const APP_THEME_KEY = "medical_tests_app_theme_v1";
+    const APP_THEMES = ["light","angel","moon","king","fire","pair"];
+    function applyAppTheme(theme, notify = false) {
+      const safeTheme = APP_THEMES.includes(theme) ? theme : "light";
+      document.documentElement.dataset.appTheme = safeTheme;
+      try { localStorage.setItem(APP_THEME_KEY, safeTheme); } catch (_) {}
+      document.querySelectorAll("[data-theme-choice]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.themeChoice === safeTheme));
+      });
+      if (notify) showToast("Тему оформлення змінено");
+    }
+    document.getElementById("theme-grid").addEventListener("click", event => {
+      const button = event.target.closest("[data-theme-choice]");
+      if (!button) return;
+      haptic("light");
+      applyAppTheme(button.dataset.themeChoice, true);
+    });
+    try { applyAppTheme(localStorage.getItem(APP_THEME_KEY) || "light"); }
+    catch (_) { applyAppTheme("light"); }
+
 
     /* Фіксуємо перший вхід на цьому пристрої */
     try {
