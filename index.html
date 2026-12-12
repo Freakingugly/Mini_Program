@@ -1072,6 +1072,24 @@
       font-weight: 800;
     }
     .profile-favorites-arrow { color: var(--text-muted); font-size: 24px; line-height: 1; }
+    .question-search-input,.question-search-filters select {
+      width:100%; border:1px solid #eadfe2; border-radius:16px; padding:13px 15px;
+      background:rgba(255,255,255,.94); color:var(--text-main); font:inherit; outline:none;
+      box-shadow:var(--shadow-soft);
+    }
+    .question-search-input:focus,.question-search-filters select:focus { border-color:#f08aa6; }
+    .question-search-filters { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:10px; }
+    .question-search-filters select { font-size:12px; min-width:0; }
+    .question-search-count { color:var(--text-muted); font-size:12px; padding:14px 3px 8px; }
+    .question-search-results { display:flex; flex-direction:column; gap:10px; padding-bottom:16px; }
+    .question-search-result {
+      width:100%; text-align:left; border:1px solid rgba(255,255,255,.95); border-radius:17px;
+      background:rgba(255,255,255,.94); color:var(--text-main); padding:14px;
+      box-shadow:var(--shadow-soft); font:inherit; cursor:pointer;
+    }
+    .question-search-result:active { transform:scale(.99); }
+    .question-search-result small { display:block; color:var(--text-muted); font-size:11px; margin-bottom:6px; }
+    .question-search-result strong { display:block; font-size:13px; line-height:1.45; }
 </style>
 </head>
 <body>
@@ -1141,7 +1159,24 @@
         <button id="btn-start-test" class="start-cta-btn" type="button">Почати Тест</button>
         <button id="btn-resume-test" class="btn-gradient-pill hidden" type="button">Продовжити незавершений тест</button>
       </div>
+      <button id="btn-open-question-search" class="btn-gradient-pill" type="button" style="margin:10px auto 0;display:block;width:min(100%,320px);">🔎 Пошук запитань</button>
      </section>
+
+    <!-- ==================== БАНК ЗАПИТАНЬ / ПОШУК ==================== -->
+    <section id="screen-question-search" class="screen">
+      <div class="topbar">
+        <button id="btn-question-search-back" class="icon-back-btn" type="button" aria-label="На головну">‹</button>
+        <div class="topbar-center"><div class="topbar-title">Пошук запитань</div><div class="topbar-subtitle">Знайдіть потрібну тему або формулювання</div></div>
+        <div style="width:36px"></div>
+      </div>
+      <input id="question-search-input" class="question-search-input" type="search" placeholder="Введіть слово або фразу..." autocomplete="off">
+      <div class="question-search-filters">
+        <select id="question-search-subject" aria-label="Фільтр за предметом"><option value="all">Усі предмети</option></select>
+        <select id="question-search-level" aria-label="Фільтр за рівнем"><option value="all">Усі рівні</option></select>
+      </div>
+      <div id="question-search-count" class="question-search-count">Завантаження бази запитань…</div>
+      <div id="question-search-results" class="question-search-results"></div>
+    </section>
 
     <!-- ==================== ЕКРАН ОБРАНОГО ==================== -->
     <section id="screen-favorites" class="screen">
@@ -19334,6 +19369,73 @@
         `${state.selectedSubject.label} • ${state.selectedDifficulty.short}`;
     }
 
+    /* ==================== ПОШУК ЗАПИТАНЬ ==================== */
+    function initQuestionSearchFilters() {
+      const subjectSelect = document.getElementById("question-search-subject");
+      const levelSelect = document.getElementById("question-search-level");
+      subjectSelect.innerHTML = '<option value="all">Усі предмети</option>';
+      levelSelect.innerHTML = '<option value="all">Усі рівні</option>';
+      SUBJECTS.forEach(subject => {
+        const option = document.createElement("option");
+        option.value = subject.id; option.textContent = subject.label; subjectSelect.appendChild(option);
+      });
+      DIFFICULTIES.forEach(level => {
+        const option = document.createElement("option");
+        option.value = level.id; option.textContent = level.short; levelSelect.appendChild(option);
+      });
+    }
+
+    async function renderQuestionSearch() {
+      await TEST_BANK_READY;
+      const query = document.getElementById("question-search-input").value.trim().toLocaleLowerCase("uk");
+      const subjectId = document.getElementById("question-search-subject").value;
+      const levelId = document.getElementById("question-search-level").value;
+      const results = [];
+      SUBJECTS.forEach(subject => {
+        if (subjectId !== "all" && subject.id !== subjectId) return;
+        DIFFICULTIES.forEach(level => {
+          if (levelId !== "all" && level.id !== levelId) return;
+          const questions = (TEST_BANK[subject.id] && TEST_BANK[subject.id][level.id]) || [];
+          questions.forEach((question, index) => {
+            const searchable = [question.question, ...(question.options || []), question.explanation || ""].join(" ").toLocaleLowerCase("uk");
+            if (!query || searchable.includes(query)) results.push({subject, level, question, index});
+          });
+        });
+      });
+      const wrap = document.getElementById("question-search-results");
+      const count = document.getElementById("question-search-count");
+      wrap.innerHTML = "";
+      count.textContent = results.length
+        ? `Знайдено запитань: ${results.length}${results.length > 100 ? " • показано перші 100" : ""}`
+        : "Нічого не знайдено. Спробуйте інше слово або змініть фільтри.";
+      results.slice(0,100).forEach(item => {
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "question-search-result";
+        const meta = document.createElement("small");
+        meta.textContent = `${item.subject.label} • ${item.level.short} • №${item.index + 1}`;
+        const title = document.createElement("strong");
+        title.textContent = item.question.question;
+        button.append(meta,title);
+        button.addEventListener("click", () => startSingleSearchQuestion(item));
+        wrap.appendChild(button);
+      });
+    }
+
+    function startSingleSearchQuestion(item) {
+      haptic("medium");
+      state.selectedSubject = item.subject;
+      state.selectedDifficulty = item.level;
+      state.questions = [shuffleQuestionOptions(item.question)];
+      state.currentIndex = 0;
+      state.userAnswers = [];
+      state.mistakes = [];
+      state.answeredCurrent = false;
+      startTimer(true);
+      renderQuestion();
+      saveQuizProgress();
+      switchScreen("screen-quiz");
+    }
+
     /* ==================== ЛОГІКА ТЕСТУ (ЕКРАН 2) ==================== */
     function formatTime(totalSec) {
       const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
@@ -19966,6 +20068,22 @@
     }
 
     /* Прив'язка всіх кнопок навігації */
+    document.getElementById("btn-open-question-search").addEventListener("click", async () => {
+      haptic("light");
+      document.getElementById("question-search-input").value = "";
+      document.getElementById("question-search-subject").value = "all";
+      document.getElementById("question-search-level").value = "all";
+      switchScreen("screen-question-search");
+      await renderQuestionSearch();
+    });
+    document.getElementById("btn-question-search-back").addEventListener("click", () => {
+      haptic("light"); switchScreen("screen-home");
+    });
+    document.getElementById("question-search-input").addEventListener("input", renderQuestionSearch);
+    document.getElementById("question-search-subject").addEventListener("change", renderQuestionSearch);
+    document.getElementById("question-search-level").addEventListener("change", renderQuestionSearch);
+
+    initQuestionSearchFilters();
     document.getElementById("btn-start-test").addEventListener("click", startQuiz);
     document.getElementById("btn-resume-test").addEventListener("click", resumeQuiz);
     document.getElementById("btn-next-question").addEventListener("click", goNextQuestion);
