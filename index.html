@@ -1837,7 +1837,7 @@
         <input id="library-title-input" class="library-field" type="text" maxlength="240" placeholder="Назва документа або книги">
         <textarea id="library-description-input" class="library-field" rows="2" maxlength="1000" placeholder="Короткий опис (необов'язково)"></textarea>
         <label class="library-file-label" for="library-file-input">📎 Обрати файл з пристрою</label>
-        <input id="library-file-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.epub,.mobi,.rtf,.odt,.odp,.txt" hidden>
+        <input id="library-file-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.epub,.mobi,.fb2,.djvu,.azw,.azw3,.rtf,.odt,.odp,.txt" hidden>
         <div id="library-selected-file" class="library-help">Файл не обрано</div>
         <button id="btn-library-upload" class="library-primary-btn" type="button">Завантажити до бібліотеки</button>
         <div id="library-upload-progress" class="library-progress"></div>
@@ -20438,7 +20438,7 @@
     /* ==================== СПІЛЬНА ТА ОСОБИСТА БІБЛІОТЕКИ ==================== */
     const LIBRARY_BUCKET = "library-files";
     const LIBRARY_MAX_FILE_SIZE = 50 * 1024 * 1024;
-    const LIBRARY_EXTENSIONS = new Set(["pdf","doc","docx","ppt","pptx","epub","mobi","rtf","odt","odp","txt"]);
+    const LIBRARY_EXTENSIONS = new Set(["pdf","doc","docx","ppt","pptx","epub","mobi","fb2","djvu","azw","azw3","rtf","odt","odp","txt"]);
     let libraryMode = "shared";
     let libraryDocuments = [];
     function libraryIsAdmin() {
