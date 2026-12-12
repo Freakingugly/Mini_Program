@@ -124,3 +124,18 @@ with check(actor_id=auth.uid() and public.has_permission('audit.read'));
 -- After creating your own account, obtain its UUID from Authentication > Users.
 -- Run this separately in SQL Editor, replacing the placeholder with YOUR UUID:
 -- insert into public.user_roles(user_id,role) values ('YOUR-USER-UUID','admin');
+
+-- Prevent users from changing their own moderation status through profile updates.
+create or replace function public.guard_profile_status()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+ if new.status is distinct from old.status
+    and not public.has_permission('profile.suspend') then
+   raise exception 'Insufficient permission to change profile status';
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists guard_profile_status_trigger on public.profiles;
+create trigger guard_profile_status_trigger before update on public.profiles
+for each row execute procedure public.guard_profile_status();
