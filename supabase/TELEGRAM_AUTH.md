@@ -25,5 +25,5 @@ The function validates Telegram's HMAC signature and auth_date, creates/maps a S
 - Do not use `initDataUnsafe` as proof of identity; send the raw `Telegram.WebApp.initData`.
 - The bot token is never returned to the browser.
 - The mapping table is inaccessible to anon/authenticated clients; only the Edge Function's service role can read or write it.
-- The function currently accepts initData up to 24 hours old. Telegram initData should be submitted immediately after Mini App launch.
+- The function currently accepts initData up to 5 minutes old. Telegram initData should be submitted immediately after Mini App launch.
 - Add rate limiting and monitoring before public production use.
