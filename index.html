@@ -1085,6 +1085,7 @@
       <div class="start-cta-wrap">
         <div id="selection-label" class="selected-summary">Анатомія • Базовий</div>
         <button id="btn-start-test" class="start-cta-btn" type="button">Почати Тест</button>
+        <button id="btn-resume-test" class="btn-gradient-pill hidden" type="button">Продовжити незавершений тест</button>
       </div>
     </section>
 
@@ -19194,13 +19195,14 @@
       return `${mins}:${secs}`;
     }
 
-    function startTimer() {
+    function startTimer(reset = true) {
       stopTimer();
-      state.elapsedSeconds = 0;
-      document.getElementById("quiz-timer").textContent = "⏱ 00:00";
+      if (reset) state.elapsedSeconds = 0;
+      document.getElementById("quiz-timer").textContent = `⏱ ${formatTime(state.elapsedSeconds)}`;
       state.timerInterval = setInterval(() => {
         state.elapsedSeconds += 1;
         document.getElementById("quiz-timer").textContent = `⏱ ${formatTime(state.elapsedSeconds)}`;
+        saveQuizProgress();
       }, 1000);
     }
 
@@ -19254,15 +19256,108 @@
           ? bankList
           : getDemoFallbackQuestions(state.selectedSubject.label, state.selectedDifficulty.short);
 
-      // Кожен новий запуск отримує власний випадковий порядок відповідей.
-      state.questions = sourceQuestions.map(shuffleQuestionOptions);
+      // Перемішуємо порядок питань, а нижче — варіанти відповідей.
+      const shuffledQuestions = [...sourceQuestions];
+      for (let i = shuffledQuestions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffledQuestions[i], shuffledQuestions[j]] = [shuffledQuestions[j], shuffledQuestions[i]];
+      }
+      state.questions = shuffledQuestions.map(shuffleQuestionOptions);
 
       state.currentIndex = 0;
       state.userAnswers = [];
       state.mistakes = [];
-      startTimer();
+      startTimer(true);
       renderQuestion();
+      saveQuizProgress();
       switchScreen("screen-quiz");
+    }
+
+    const QUIZ_PROGRESS_KEY = "med_quiz_progress_v1";
+
+    function saveQuizProgress() {
+      if (!state.questions.length) return;
+      const snapshot = {
+        version: 1,
+        subjectId: state.selectedSubject.id,
+        difficultyId: state.selectedDifficulty.id,
+        questions: state.questions,
+        currentIndex: state.currentIndex,
+        answeredCurrent: state.answeredCurrent,
+        userAnswers: state.userAnswers,
+        mistakes: state.mistakes,
+        elapsedSeconds: state.elapsedSeconds,
+        savedAt: Date.now()
+      };
+      try {
+        localStorage.setItem(QUIZ_PROGRESS_KEY, JSON.stringify(snapshot));
+        updateResumeButton();
+      } catch (_) {
+        showToast("Не вдалося зберегти прогрес тесту на цьому пристрої");
+      }
+    }
+
+    function readQuizProgress() {
+      try {
+        const value = JSON.parse(localStorage.getItem(QUIZ_PROGRESS_KEY) || "null");
+        if (!value || value.version !== 1 || !Array.isArray(value.questions) ||
+            !value.questions.length || !Number.isInteger(value.currentIndex) ||
+            value.currentIndex < 0 || value.currentIndex >= value.questions.length) return null;
+        return value;
+      } catch (_) { return null; }
+    }
+
+    function updateResumeButton() {
+      const button = document.getElementById("btn-resume-test");
+      if (!button) return;
+      const progress = readQuizProgress();
+      button.classList.toggle("hidden", !progress);
+      if (progress) {
+        const subject = SUBJECTS.find(item => item.id === progress.subjectId);
+        button.textContent = `Продовжити: ${subject ? subject.label : "Тест"} • ${progress.currentIndex + 1}/${progress.questions.length}`;
+      }
+    }
+
+    function resumeQuiz() {
+      const progress = readQuizProgress();
+      if (!progress) {
+        updateResumeButton();
+        showToast("Незавершений тест не знайдено");
+        return;
+      }
+      state.selectedSubject = SUBJECTS.find(item => item.id === progress.subjectId) || SUBJECTS[0];
+      state.selectedDifficulty = DIFFICULTIES.find(item => item.id === progress.difficultyId) || DIFFICULTIES[0];
+      state.questions = progress.questions;
+      state.currentIndex = progress.currentIndex;
+      state.userAnswers = Array.isArray(progress.userAnswers) ? progress.userAnswers : [];
+      state.mistakes = Array.isArray(progress.mistakes) ? progress.mistakes : [];
+      state.elapsedSeconds = Number(progress.elapsedSeconds) || 0;
+      renderHomeMenu();
+      renderQuestion();
+      if (progress.answeredCurrent) {
+        const answer = state.userAnswers.find(item => item.questionIndex === state.currentIndex);
+        if (answer) restoreAnsweredQuestion(answer.selectedIndex);
+      }
+      startTimer(false);
+      switchScreen("screen-quiz");
+    }
+
+    function restoreAnsweredQuestion(selectedIdx) {
+      const q = state.questions[state.currentIndex];
+      state.answeredCurrent = true;
+      document.querySelectorAll("#quiz-options-list .option-btn").forEach((btn, idx) => {
+        btn.disabled = true;
+        const icon = btn.querySelector(".option-icon");
+        if (idx === q.correctIndex) {
+          btn.classList.add("correct");
+          icon.textContent = "✓";
+        } else if (idx === selectedIdx) {
+          btn.classList.add("wrong");
+          icon.textContent = "✕";
+        }
+      });
+      if (q.explanation) document.getElementById("quiz-explanation").classList.add("visible");
+      document.getElementById("btn-next-question").classList.remove("hidden");
     }
 
     function renderQuestion() {
@@ -19355,6 +19450,7 @@
       }
 
       document.getElementById("btn-next-question").classList.remove("hidden");
+      saveQuizProgress();
     }
 
     function goNextQuestion() {
@@ -19362,6 +19458,7 @@
       if (state.currentIndex < state.questions.length - 1) {
         state.currentIndex += 1;
         renderQuestion();
+        saveQuizProgress();
       } else {
         finishQuiz();
       }
@@ -19601,6 +19698,8 @@
     /* ==================== ЕКРАН 3: РЕЗУЛЬТАТИ ТЕСТУ ==================== */
     function finishQuiz() {
       stopTimer();
+      try { localStorage.removeItem(QUIZ_PROGRESS_KEY); } catch (_) {}
+      updateResumeButton();
       const total = state.questions.length;
       const correctCount = state.userAnswers.filter((a) => a.isCorrect).length;
       const percent = Math.round((correctCount / total) * 100);
@@ -19720,11 +19819,13 @@
 
     /* Прив'язка всіх кнопок навігації */
     document.getElementById("btn-start-test").addEventListener("click", startQuiz);
+    document.getElementById("btn-resume-test").addEventListener("click", resumeQuiz);
     document.getElementById("btn-next-question").addEventListener("click", goNextQuestion);
 
     document.getElementById("btn-quiz-back").addEventListener("click", () => {
       haptic("light");
       stopTimer();
+      saveQuizProgress();
       switchScreen("screen-home");
     });
 
@@ -19838,6 +19939,15 @@
 
     /* Перший рендер головного меню */
     renderHomeMenu();
+    updateResumeButton();
+
+    window.addEventListener("pagehide", () => {
+      if (state.questions.length) saveQuizProgress();
+      stopTimer();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && state.questions.length) saveQuizProgress();
+    });
   </script>
 </body>
 </html>
