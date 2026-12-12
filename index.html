@@ -1285,8 +1285,7 @@
     .theme-moon .theme-swatch { background:linear-gradient(135deg,#160f19,#d94d69); }
     .theme-king .theme-swatch { background:linear-gradient(135deg,#0d1422,#789ce0); }
     .theme-fire .theme-swatch { background:linear-gradient(135deg,#21150f,#f29b42); }
-    .theme-pair .theme-swatch { background:linear-gradient(135deg,#1d1119,#d68aa4); }
-    .theme-choice-copy { min-width:0; flex:1; }
+        .theme-choice-copy { min-width:0; flex:1; }
     .theme-choice-check { display:none; float:right; color:var(--theme-accent); font-weight:900; }
     .theme-choice[aria-pressed="true"] .theme-choice-check { display:inline; }
     @media(max-width:380px) { .theme-grid { grid-template-columns:1fr; } }
@@ -1645,7 +1644,6 @@
           <button class="theme-choice theme-moon" type="button" data-theme-choice="moon" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Червоний місяць <span class="theme-choice-check">✓</span></span></button>
           <button class="theme-choice theme-king" type="button" data-theme-choice="king" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Темний король <span class="theme-choice-check">✓</span></span></button>
           <button class="theme-choice theme-fire" type="button" data-theme-choice="fire" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Вогняна душа <span class="theme-choice-check">✓</span></span></button>
-          <button class="theme-choice theme-pair" type="button" data-theme-choice="pair" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Червона пара <span class="theme-choice-check">✓</span></span></button>
         </div>
       </section>
 
@@ -20548,7 +20546,7 @@
 
     /* Теми зберігаються локально на пристрої користувача */
     const APP_THEME_KEY = "medical_tests_app_theme_v1";
-    const APP_THEMES = ["light","angel","moon","king","fire","pair"];
+    const APP_THEMES = ["light","angel","moon","king","fire"];
     function applyAppTheme(theme, notify = false) {
       const safeTheme = APP_THEMES.includes(theme) ? theme : "light";
       document.documentElement.dataset.appTheme = safeTheme;
