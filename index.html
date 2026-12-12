@@ -1285,11 +1285,95 @@
     .theme-moon .theme-swatch { background:linear-gradient(135deg,#160f19,#d94d69); }
     .theme-king .theme-swatch { background:linear-gradient(135deg,#0d1422,#789ce0); }
     .theme-fire .theme-swatch { background:linear-gradient(135deg,#21150f,#f29b42); }
-    .theme-pair .theme-swatch { background:linear-gradient(135deg,#1d1119,#d68aa4); }
-    .theme-choice-copy { min-width:0; flex:1; }
+        .theme-choice-copy { min-width:0; flex:1; }
     .theme-choice-check { display:none; float:right; color:var(--theme-accent); font-weight:900; }
     .theme-choice[aria-pressed="true"] .theme-choice-check { display:inline; }
     @media(max-width:380px) { .theme-grid { grid-template-columns:1fr; } }
+
+    
+    /* Theme contrast and quiz readability fixes */
+    html:not([data-app-theme="light"]) .question-card,
+    html:not([data-app-theme="light"]) .question-card *,
+    html:not([data-app-theme="light"]) #quiz-question-text,
+    html:not([data-app-theme="light"]) #mistake-question-text {
+      color:var(--theme-text) !important;
+    }
+    html:not([data-app-theme="light"]) .question-card {
+      background:var(--theme-surface-strong) !important;
+      border:1px solid var(--theme-border) !important;
+      box-shadow:var(--theme-shadow) !important;
+    }
+    html:not([data-app-theme="light"]) .option-btn,
+    html:not([data-app-theme="light"]) .option-btn *,
+    html:not([data-app-theme="light"]) .option-content,
+    html:not([data-app-theme="light"]) .option-tag {
+      color:var(--theme-text) !important;
+      opacity:1 !important;
+      text-shadow:none !important;
+    }
+    html:not([data-app-theme="light"]) .option-btn {
+      background:var(--theme-answer) !important;
+      border:1px solid var(--theme-border) !important;
+    }
+    html:not([data-app-theme="light"]) .option-btn.selected {
+      background:var(--theme-answer-selected) !important;
+      border:2px solid var(--theme-accent) !important;
+    }
+    html:not([data-app-theme="light"]) .option-btn.correct,
+    html:not([data-app-theme="light"]) .option-btn.correct * {
+      background:var(--green-bg) !important;
+      color:var(--green-text) !important;
+      border-color:var(--green-border) !important;
+    }
+    html:not([data-app-theme="light"]) .option-btn.wrong,
+    html:not([data-app-theme="light"]) .option-btn.wrong * {
+      background:var(--red-bg) !important;
+      color:var(--red-text) !important;
+      border-color:var(--red-border) !important;
+    }
+    html:not([data-app-theme="light"]) .explanation-box,
+    html:not([data-app-theme="light"]) .explanation-box * {
+      color:var(--theme-text) !important;
+    }
+    html:not([data-app-theme="light"]) .profile-summary,
+    html:not([data-app-theme="light"]) .profile-summary *,
+    html:not([data-app-theme="light"]) .profile-stat-card,
+    html:not([data-app-theme="light"]) .profile-stat-card *,
+    html:not([data-app-theme="light"]) .profile-achievements,
+    html:not([data-app-theme="light"]) .profile-achievements *,
+    html:not([data-app-theme="light"]) .profile-favorites-card,
+    html:not([data-app-theme="light"]) .profile-favorites-card *,
+    html:not([data-app-theme="light"]) .profile-xp-card,
+    html:not([data-app-theme="light"]) .profile-xp-card * {
+      color:var(--theme-text);
+    }
+    html:not([data-app-theme="light"]) .profile-summary span,
+    html:not([data-app-theme="light"]) .profile-meta,
+    html:not([data-app-theme="light"]) .profile-achievements small,
+    html:not([data-app-theme="light"]) .profile-stat-sub,
+    html:not([data-app-theme="light"]) .profile-xp-next {
+      color:var(--theme-muted) !important;
+      opacity:1 !important;
+    }
+    html:not([data-app-theme="light"]) .profile-stat-card,
+    html:not([data-app-theme="light"]) .profile-summary,
+    html:not([data-app-theme="light"]) .profile-achievements {
+      background:var(--theme-surface-strong) !important;
+    }
+    html:not([data-app-theme="light"]) .profile-results-empty,
+    html:not([data-app-theme="light"]) .profile-results-empty * {
+      color:var(--theme-text) !important;
+      background:var(--theme-surface-strong) !important;
+    }
+    html:not([data-app-theme="light"]) .question-search-count,
+    html:not([data-app-theme="light"]) .question-search-result,
+    html:not([data-app-theme="light"]) .question-search-result * {
+      color:var(--theme-text) !important;
+    }
+    html:not([data-app-theme="light"]) .question-search-result {
+      background:var(--theme-surface-strong) !important;
+      border-color:var(--theme-border) !important;
+    }
 
     </style>
 </head>
@@ -1560,7 +1644,6 @@
           <button class="theme-choice theme-moon" type="button" data-theme-choice="moon" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Червоний місяць <span class="theme-choice-check">✓</span></span></button>
           <button class="theme-choice theme-king" type="button" data-theme-choice="king" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Темний король <span class="theme-choice-check">✓</span></span></button>
           <button class="theme-choice theme-fire" type="button" data-theme-choice="fire" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Вогняна душа <span class="theme-choice-check">✓</span></span></button>
-          <button class="theme-choice theme-pair" type="button" data-theme-choice="pair" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Червона пара <span class="theme-choice-check">✓</span></span></button>
         </div>
       </section>
 
@@ -20463,7 +20546,7 @@
 
     /* Теми зберігаються локально на пристрої користувача */
     const APP_THEME_KEY = "medical_tests_app_theme_v1";
-    const APP_THEMES = ["light","angel","moon","king","fire","pair"];
+    const APP_THEMES = ["light","angel","moon","king","fire"];
     function applyAppTheme(theme, notify = false) {
       const safeTheme = APP_THEMES.includes(theme) ? theme : "light";
       document.documentElement.dataset.appTheme = safeTheme;
