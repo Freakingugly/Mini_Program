@@ -1319,6 +1319,14 @@
     html:not([data-app-theme="light"]) .profile-xp-track { background:rgba(255,255,255,.14); }
     html:not([data-app-theme="light"]) .profile-xp-fill { background:var(--grad-cta); }
     html:not([data-app-theme="light"]) .theme-picker { background:var(--theme-surface); border:1px solid var(--theme-border); box-shadow:var(--theme-shadow); }
+    html:not([data-app-theme="light"]) .theme-picker-head strong { color:var(--theme-text); }
+    html:not([data-app-theme="light"]) .theme-picker-head small { color:var(--theme-muted); }
+    html:not([data-app-theme="light"]) .theme-choice {
+      background:var(--theme-answer); color:var(--theme-text); border-color:var(--theme-border);
+    }
+    html:not([data-app-theme="light"]) .theme-choice[aria-pressed="true"] {
+      background:var(--theme-answer-selected); outline-color:var(--theme-accent);
+    }
     .theme-picker { padding:15px; border-radius:20px; background:rgba(255,255,255,.82); border:1px solid rgba(255,255,255,.9); box-shadow:var(--shadow-soft); }
     .theme-picker-head { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
     .theme-picker-head strong { display:block; color:var(--text-main); font-size:14px; }
