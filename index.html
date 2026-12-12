@@ -1473,6 +1473,35 @@
     html:not([data-app-theme="light"]) .admin-entry-copy small,
     html:not([data-app-theme="light"]) .admin-panel-card-copy small { color:var(--theme-muted); }
 
+
+    /* ==================== БІБЛІОТЕКА ДОКУМЕНТІВ ==================== */
+    .library-toolbar { display:flex; gap:8px; margin:4px 0 14px; }
+    .library-tab { flex:1; min-height:42px; border:1px solid var(--theme-border); border-radius:13px; background:var(--theme-surface); color:var(--theme-muted); font:600 12px inherit; font-family:inherit; }
+    .library-tab.active { color:var(--theme-text); border-color:var(--theme-accent); background:var(--theme-answer); }
+    .library-upload-card { padding:15px; margin-bottom:14px; border:1px solid var(--theme-border); border-radius:18px; background:var(--theme-surface-strong); }
+    .library-upload-card h3 { color:var(--theme-text); font-size:14px; margin-bottom:6px; }
+    .library-help { color:var(--theme-muted); font-size:10px; line-height:1.5; margin-bottom:12px; }
+    .library-field { display:block; width:100%; margin:8px 0; padding:12px; border:1px solid var(--theme-border); border-radius:12px; background:var(--theme-surface); color:var(--theme-text); font:12px inherit; font-family:inherit; }
+    .library-file-label { display:flex; align-items:center; justify-content:center; min-height:44px; padding:10px; border:1px dashed var(--theme-accent); border-radius:12px; color:var(--theme-text); font-size:12px; text-align:center; cursor:pointer; }
+    .library-primary-btn { width:100%; min-height:46px; margin-top:10px; border:0; border-radius:13px; color:#fff; background:linear-gradient(105deg,var(--theme-accent),var(--theme-accent-2)); font:700 13px inherit; font-family:inherit; }
+    .library-primary-btn:disabled { opacity:.55; }
+    .library-search { margin-bottom:12px; }
+    .library-list { display:flex; flex-direction:column; gap:9px; padding-bottom:16px; }
+    .library-empty { padding:24px 14px; border:1px dashed var(--theme-border); border-radius:16px; color:var(--theme-muted); text-align:center; font-size:12px; line-height:1.5; }
+    .library-doc { display:flex; align-items:center; gap:10px; padding:13px; border:1px solid var(--theme-border); border-radius:15px; background:var(--theme-surface-strong); }
+    .library-doc-icon { width:40px; height:40px; flex:0 0 40px; display:grid; place-items:center; border-radius:12px; background:var(--theme-answer); font-size:20px; }
+    .library-doc-info { flex:1; min-width:0; }
+    .library-doc-info strong { display:block; overflow-wrap:anywhere; color:var(--theme-text); font-size:12px; }
+    .library-doc-info small { display:block; margin-top:4px; color:var(--theme-muted); font-size:10px; }
+    .library-doc-actions { display:flex; flex-direction:column; gap:5px; }
+    .library-doc-actions button { min-width:54px; padding:7px 8px; border:1px solid var(--theme-border); border-radius:9px; background:var(--theme-surface); color:var(--theme-text); font:600 10px inherit; font-family:inherit; }
+    .library-progress { display:none; margin-top:9px; color:var(--theme-muted); font-size:11px; }
+    .library-progress.visible { display:block; }
+    html:not([data-app-theme="light"]) .library-upload-card,
+    html:not([data-app-theme="light"]) .library-doc,
+    html:not([data-app-theme="light"]) .library-empty { color:var(--theme-text); }
+    html:not([data-app-theme="light"]) .library-field { color:var(--theme-text); }
+
     </style>
 </head>
 <body>
@@ -1787,6 +1816,34 @@
       </button>
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
+    </section>
+
+    <!-- ==================== БІБЛІОТЕКА ДОКУМЕНТІВ ==================== -->
+    <section id="screen-library" class="screen">
+      <div class="topbar">
+        <button id="btn-library-back" class="icon-back-btn" type="button" aria-label="Назад">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="topbar-center"><div class="topbar-title">Бібліотека</div><div id="library-subtitle" class="topbar-subtitle">Навчальні матеріали та книги</div></div>
+        <div style="width:36px"></div>
+      </div>
+      <div class="library-toolbar">
+        <button id="btn-library-tab-shared" class="library-tab active" type="button">📚 Спільна</button>
+        <button id="btn-library-tab-personal" class="library-tab" type="button">🗂️ Особиста</button>
+      </div>
+      <div id="library-upload-area" class="library-upload-card" hidden>
+        <h3 id="library-upload-heading">Додати матеріал</h3>
+        <p class="library-help">Word, PDF, PowerPoint та електронні книги. До 50 МБ на файл. Файл збережеться у хмарі.</p>
+        <input id="library-title-input" class="library-field" type="text" maxlength="240" placeholder="Назва документа або книги">
+        <textarea id="library-description-input" class="library-field" rows="2" maxlength="1000" placeholder="Короткий опис (необов'язково)"></textarea>
+        <label class="library-file-label" for="library-file-input">📎 Обрати файл з пристрою</label>
+        <input id="library-file-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.epub,.mobi,.fb2,.djvu,.azw,.azw3,.rtf,.odt,.odp,.txt" hidden>
+        <div id="library-selected-file" class="library-help">Файл не обрано</div>
+        <button id="btn-library-upload" class="library-primary-btn" type="button">Завантажити до бібліотеки</button>
+        <div id="library-upload-progress" class="library-progress"></div>
+      </div>
+      <input id="library-search-input" class="library-field library-search" type="search" placeholder="🔎 Пошук за назвою або описом">
+      <div id="library-document-list" class="library-list"><div class="library-empty">Завантажуємо матеріали…</div></div>
     </section>
 
     <!-- ==================== АДМІН-ПАНЕЛЬ ==================== -->
@@ -20377,6 +20434,181 @@
       reader.readAsDataURL(file);
     }
 
+
+    /* ==================== СПІЛЬНА ТА ОСОБИСТА БІБЛІОТЕКИ ==================== */
+    const LIBRARY_BUCKET = "library-files";
+    const LIBRARY_MAX_FILE_SIZE = 50 * 1024 * 1024;
+    const LIBRARY_EXTENSIONS = new Set(["pdf","doc","docx","ppt","pptx","epub","mobi","fb2","djvu","azw","azw3","rtf","odt","odp","txt"]);
+    let libraryMode = "shared";
+    let libraryDocuments = [];
+    function libraryIsAdmin() {
+      const auth = window.medicalAuthState || {};
+      return auth.status === "authenticated" && auth.isAdmin === true;
+    }
+    function libraryFileExtension(name) {
+      return String(name || "").split(".").pop().toLowerCase();
+    }
+    function libraryFileIcon(name) {
+      const ext = libraryFileExtension(name);
+      if (ext === "pdf") return "📕";
+      if (["doc","docx","rtf","odt","txt"].includes(ext)) return "📝";
+      if (["ppt","pptx","odp"].includes(ext)) return "📊";
+      return "📚";
+    }
+    function libraryFormatSize(bytes) {
+      if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " КБ";
+      return (bytes / (1024 * 1024)).toFixed(1) + " МБ";
+    }
+    function setLibraryMode(mode) {
+      libraryMode = mode === "personal" ? "personal" : "shared";
+      document.getElementById("btn-library-tab-shared").classList.toggle("active", libraryMode === "shared");
+      document.getElementById("btn-library-tab-personal").classList.toggle("active", libraryMode === "personal");
+      const canUpload = libraryMode === "personal" || libraryIsAdmin();
+      document.getElementById("library-upload-area").hidden = !canUpload;
+      document.getElementById("library-upload-heading").textContent =
+        libraryMode === "shared" ? "Додати до спільної бібліотеки" : "Завантажити особистий документ";
+      document.getElementById("library-subtitle").textContent =
+        libraryMode === "shared" ? "Матеріали для всіх користувачів" : "Ваші приватні документи";
+      document.getElementById("library-title-input").value = "";
+      document.getElementById("library-description-input").value = "";
+      document.getElementById("library-file-input").value = "";
+      document.getElementById("library-selected-file").textContent = "Файл не обрано";
+      renderLibraryDocuments();
+      loadLibraryDocuments();
+    }
+    async function loadLibraryDocuments() {
+      const list = document.getElementById("library-document-list");
+      if (!supabaseClient || !window.medicalAuthState || window.medicalAuthState.status !== "authenticated") {
+        list.innerHTML = '<div class="library-empty">Увійдіть через Telegram, щоб користуватися бібліотекою.</div>';
+        return;
+      }
+      list.innerHTML = '<div class="library-empty">Завантажуємо матеріали…</div>';
+      const query = supabaseClient.from("library_documents").select("id,owner_id,visibility,title,description,file_name,file_path,mime_type,file_size,created_at").eq("visibility", libraryMode).order("created_at", {ascending:false});
+      const {data,error} = libraryMode === "personal"
+        ? await query.eq("owner_id", window.medicalAuthState.user.id)
+        : await query;
+      if (error) {
+        console.error("Library load failed:", error);
+        list.innerHTML = '<div class="library-empty">Не вдалося завантажити бібліотеку. Перевірте, чи застосована міграція Supabase.</div>';
+        return;
+      }
+      libraryDocuments = data || [];
+      renderLibraryDocuments();
+    }
+    function renderLibraryDocuments() {
+      const list = document.getElementById("library-document-list");
+      if (!list) return;
+      const term = (document.getElementById("library-search-input")?.value || "").trim().toLocaleLowerCase("uk");
+      const docs = libraryDocuments.filter(doc =>
+        (doc.title + " " + (doc.description || "") + " " + doc.file_name).toLocaleLowerCase("uk").includes(term)
+      );
+      list.innerHTML = "";
+      if (!docs.length) {
+        const empty = document.createElement("div");
+        empty.className = "library-empty";
+        empty.textContent = term ? "За вашим запитом нічого не знайдено." : "Тут поки немає документів. Додайте перший файл вище.";
+        list.appendChild(empty);
+        return;
+      }
+      docs.forEach(doc => {
+        const card = document.createElement("article");
+        card.className = "library-doc";
+        const icon = document.createElement("div"); icon.className = "library-doc-icon"; icon.textContent = libraryFileIcon(doc.file_name);
+        const info = document.createElement("div"); info.className = "library-doc-info";
+        const title = document.createElement("strong"); title.textContent = doc.title;
+        const meta = document.createElement("small");
+        meta.textContent = libraryFormatSize(Number(doc.file_size)) + " • " + new Date(doc.created_at).toLocaleDateString("uk-UA") + (doc.description ? " • " + doc.description : "");
+        info.append(title,meta);
+        const actions = document.createElement("div"); actions.className = "library-doc-actions";
+        const open = document.createElement("button"); open.type = "button"; open.textContent = "Відкрити";
+        open.addEventListener("click", () => openLibraryDocument(doc));
+        actions.appendChild(open);
+        const canDelete = libraryMode === "personal" || libraryIsAdmin();
+        if (canDelete) {
+          const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Видалити";
+          remove.addEventListener("click", () => deleteLibraryDocument(doc));
+          actions.appendChild(remove);
+        }
+        card.append(icon,info,actions); list.appendChild(card);
+      });
+    }
+    async function openLibraryDocument(doc) {
+      const {data,error} = await supabaseClient.storage.from(LIBRARY_BUCKET).createSignedUrl(doc.file_path, 60);
+      if (error || !data?.signedUrl) { console.error(error); showToast("Не вдалося відкрити файл"); return; }
+      if (tg && typeof tg.openLink === "function") tg.openLink(data.signedUrl);
+      else window.open(data.signedUrl, "_blank", "noopener");
+    }
+    async function uploadLibraryDocument() {
+      const auth = window.medicalAuthState || {};
+      if (!supabaseClient || auth.status !== "authenticated" || !auth.user?.id) {
+        showToast("Спочатку увійдіть через Telegram"); return;
+      }
+      if (libraryMode === "shared" && !libraryIsAdmin()) {
+        showToast("Додавати до спільної бібліотеки може лише адміністратор"); return;
+      }
+      const file = document.getElementById("library-file-input").files[0];
+      if (!file) { showToast("Спочатку оберіть файл"); return; }
+      const ext = libraryFileExtension(file.name);
+      if (!LIBRARY_EXTENSIONS.has(ext)) { showToast("Цей формат файлу поки не підтримується"); return; }
+      if (!file.size || file.size > LIBRARY_MAX_FILE_SIZE) { showToast("Максимальний розмір одного файлу — 50 МБ"); return; }
+      const titleInput = document.getElementById("library-title-input");
+      const title = titleInput.value.trim() || file.name.replace(/\.[^.]+$/, "");
+      const description = document.getElementById("library-description-input").value.trim();
+      const visibility = libraryMode;
+      const folder = visibility === "shared" ? "shared" : "personal/" + auth.user.id;
+      const safeName = file.name.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0,150);
+      const path = folder + "/" + crypto.randomUUID() + "/" + safeName;
+      const button = document.getElementById("btn-library-upload");
+      const progress = document.getElementById("library-upload-progress");
+      button.disabled = true; progress.textContent = "Завантаження файлу…"; progress.classList.add("visible");
+      try {
+        const {error:uploadError} = await supabaseClient.storage.from(LIBRARY_BUCKET).upload(path,file,{contentType:file.type || "application/octet-stream",upsert:false});
+        if (uploadError) throw uploadError;
+        const {error:insertError} = await supabaseClient.from("library_documents").insert({
+          owner_id:auth.user.id, visibility, title, description, file_name:file.name,
+          file_path:path, mime_type:file.type || "application/octet-stream", file_size:file.size
+        });
+        if (insertError) {
+          await supabaseClient.storage.from(LIBRARY_BUCKET).remove([path]);
+          throw insertError;
+        }
+        document.getElementById("library-title-input").value = "";
+        document.getElementById("library-description-input").value = "";
+        document.getElementById("library-file-input").value = "";
+        document.getElementById("library-selected-file").textContent = "Файл не обрано";
+        progress.textContent = "Файл успішно додано!";
+        showToast("Документ завантажено до бібліотеки");
+        await loadLibraryDocuments();
+      } catch (error) {
+        console.error("Library upload failed:", error);
+        progress.textContent = "Помилка завантаження. Перевірте формат, розмір і налаштування Supabase.";
+        showToast("Не вдалося завантажити документ");
+      } finally {
+        button.disabled = false;
+      }
+    }
+    async function deleteLibraryDocument(doc) {
+      if (!confirm("Видалити «" + doc.title + "»?")) return;
+      try {
+        const {error:storageError} = await supabaseClient.storage.from(LIBRARY_BUCKET).remove([doc.file_path]);
+        if (storageError) throw storageError;
+        const {error:rowError} = await supabaseClient.from("library_documents").delete().eq("id",doc.id);
+        if (rowError) throw rowError;
+        showToast("Документ видалено");
+        await loadLibraryDocuments();
+      } catch (error) {
+        console.error("Library delete failed:", error);
+        showToast("Не вдалося видалити документ");
+      }
+    }
+    function openLibrary(mode = "shared") {
+      if (!supabaseClient || window.medicalAuthState?.status !== "authenticated") {
+        showToast("Бібліотека доступна після входу через Telegram"); return;
+      }
+      switchScreen("screen-library");
+      setLibraryMode(mode);
+    }
+
     function updateAdminEntry() {
       const button = document.getElementById("btn-open-admin-panel");
       if (!button) return;
@@ -20659,9 +20891,22 @@
 
     /* Прив'язка всіх кнопок навігації */
     document.getElementById("btn-open-library").addEventListener("click", () => {
-      haptic("light");
-      showToast("Бібліотека скоро з’явиться");
+      haptic("light"); openLibrary("shared");
     });
+    document.getElementById("btn-library-back").addEventListener("click", () => {
+      haptic("light"); switchScreen("screen-home");
+    });
+    document.getElementById("btn-library-tab-shared").addEventListener("click", () => setLibraryMode("shared"));
+    document.getElementById("btn-library-tab-personal").addEventListener("click", () => setLibraryMode("personal"));
+    document.getElementById("library-file-input").addEventListener("change", event => {
+      const file = event.target.files && event.target.files[0];
+      document.getElementById("library-selected-file").textContent = file ? file.name + " • " + libraryFormatSize(file.size) : "Файл не обрано";
+      if (file && !document.getElementById("library-title-input").value.trim()) {
+        document.getElementById("library-title-input").value = file.name.replace(/\.[^.]+$/, "");
+      }
+    });
+    document.getElementById("btn-library-upload").addEventListener("click", uploadLibraryDocument);
+    document.getElementById("library-search-input").addEventListener("input", renderLibraryDocuments);
     document.getElementById("btn-nav-profile").addEventListener("click", openProfile);
     document.getElementById("btn-open-question-search").addEventListener("click", async () => {
       haptic("light");
@@ -20758,12 +21003,9 @@
       renderProfile();
       switchScreen("screen-profile");
     });
-    ["btn-admin-shared-library","btn-admin-users","btn-admin-personal-library"].forEach(id => {
-      document.getElementById(id).addEventListener("click", () => {
-        haptic("light");
-        showToast("Цей розділ буде реалізовано на наступному етапі");
-      });
-    });
+    document.getElementById("btn-admin-shared-library").addEventListener("click", () => { haptic("light"); openLibrary("shared"); });
+    document.getElementById("btn-admin-personal-library").addEventListener("click", () => { haptic("light"); openLibrary("personal"); });
+    document.getElementById("btn-admin-users").addEventListener("click", () => { haptic("light"); showToast("Керування користувачами додамо окремим етапом"); });
     document.getElementById("btn-profile-avatar").addEventListener("click", () => {
       haptic("light");
       showAvatarPicker();
