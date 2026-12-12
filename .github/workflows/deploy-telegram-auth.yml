@@ -29,5 +29,5 @@ jobs:
             exit 1
           fi
 
-          supabase functions deploy telegram-auth --project-ref ispgwamqnlkqlnjpxtuo
+          supabase functions deploy telegram-auth --project-ref ispgwamqnlkqlnjpxtuo --yes
           
