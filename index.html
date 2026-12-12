@@ -19624,7 +19624,12 @@
     const SUPABASE_URL = "https://ispgwamqnlkqlnjpxtuo.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_fEUBEK1UTwfkAkfcmJpssg_ddNp40Y_";
     let supabaseClient = null;
-    window.medicalAuthState = { status: "initializing", user: null };
+    window.medicalAuthState = {
+      status: "initializing",
+      user: null,
+      roles: [],
+      isAdmin: false
+    };
 
     async function initializeTelegramAuth() {
       if (!window.supabase || !window.supabase.createClient) {
@@ -19651,11 +19656,28 @@
           refresh_token: data.session.refresh_token
         });
         if (sessionError) throw sessionError;
-        window.medicalAuthState = { status: "authenticated", user: sessionData.user || data.user };
+
+        const authUser = sessionData.user || data.user;
+        const { data: roleRows, error: rolesError } = await supabaseClient
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", authUser.id);
+
+        if (rolesError) {
+          console.error("Could not load user roles:", rolesError);
+        }
+
+        const roles = (roleRows || []).map((row) => row.role);
+        window.medicalAuthState = {
+          status: "authenticated",
+          user: authUser,
+          roles,
+          isAdmin: roles.includes("admin")
+        };
         window.dispatchEvent(new CustomEvent("medical-auth-ready", { detail: window.medicalAuthState }));
-        console.info("Telegram authentication successful");
+        console.info("Telegram authentication successful; roles loaded:", roles);
       } catch (error) {
-        window.medicalAuthState = { status: "error", user: null };
+        window.medicalAuthState = { status: "error", user: null, roles: [], isAdmin: false };
         console.error("Telegram authentication failed:", error);
         showToast("Не вдалося увійти через Telegram. Спробуйте відкрити Mini App ще раз.");
       }
