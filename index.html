@@ -1429,6 +1429,49 @@
       border-color:var(--theme-border) !important;
     }
 
+    /* ==================== АДМІН-ПАНЕЛЬ ==================== */
+    .admin-entry-card {
+      width:100%; margin:18px 0 4px; padding:16px;
+      display:flex; align-items:center; gap:13px; text-align:left;
+      border:1px solid var(--theme-border); border-radius:18px;
+      background:var(--theme-surface-strong); color:var(--theme-text);
+      box-shadow:var(--theme-shadow); font-family:inherit; cursor:pointer;
+    }
+    .admin-entry-icon {
+      width:42px; height:42px; flex:0 0 42px; display:grid; place-items:center;
+      border-radius:14px; color:#fff; font-size:21px;
+      background:linear-gradient(135deg,var(--theme-accent),var(--theme-accent-2));
+    }
+    .admin-entry-copy { display:flex; flex:1; flex-direction:column; gap:4px; }
+    .admin-entry-copy strong { font-size:13px; }
+    .admin-entry-copy small { color:var(--theme-muted); font-size:10px; }
+    .admin-entry-arrow { font-size:22px; color:var(--theme-accent); }
+    .admin-panel-intro {
+      margin:4px 0 16px; padding:16px; border:1px solid var(--theme-border);
+      border-radius:18px; background:var(--theme-surface); color:var(--theme-muted);
+      font-size:12px; line-height:1.5;
+    }
+    .admin-panel-card {
+      width:100%; display:flex; align-items:center; gap:13px; padding:16px;
+      margin-bottom:10px; text-align:left; border:1px solid var(--theme-border);
+      border-radius:18px; background:var(--theme-surface-strong);
+      color:var(--theme-text); font-family:inherit; cursor:pointer;
+    }
+    .admin-panel-card:active,.admin-entry-card:active { transform:scale(.985); }
+    .admin-panel-card-icon {
+      width:42px; height:42px; display:grid; place-items:center; flex:0 0 42px;
+      border-radius:14px; background:var(--theme-answer); font-size:21px;
+    }
+    .admin-panel-card-copy { flex:1; display:flex; flex-direction:column; gap:4px; }
+    .admin-panel-card-copy strong { font-size:13px; }
+    .admin-panel-card-copy small { color:var(--theme-muted); font-size:10px; line-height:1.4; }
+    .admin-panel-card-arrow { color:var(--theme-accent); font-size:21px; }
+    html:not([data-app-theme="light"]) .admin-entry-card,
+    html:not([data-app-theme="light"]) .admin-panel-card,
+    html:not([data-app-theme="light"]) .admin-panel-intro { color:var(--theme-text); }
+    html:not([data-app-theme="light"]) .admin-entry-copy small,
+    html:not([data-app-theme="light"]) .admin-panel-card-copy small { color:var(--theme-muted); }
+
     </style>
 </head>
 <body>
@@ -1736,8 +1779,40 @@
         <div class="profile-achievements-title">Досягнення</div>
         <div id="profile-achievements-list" class="profile-achievements-list"></div>
       </section>
+      <button id="btn-open-admin-panel" class="admin-entry-card" type="button" hidden>
+        <span class="admin-entry-icon">⚙️</span>
+        <span class="admin-entry-copy"><strong>Адмін-панель</strong><small>Керування бібліотекою та користувачами</small></span>
+        <span class="admin-entry-arrow">›</span>
+      </button>
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
+    </section>
+
+    <!-- ==================== АДМІН-ПАНЕЛЬ ==================== -->
+    <section id="screen-admin" class="screen">
+      <div class="topbar">
+        <button id="btn-admin-back" class="icon-back-btn" type="button" aria-label="Назад до профілю">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="topbar-center"><div class="topbar-title">Адмін-панель</div><div class="topbar-subtitle">Керування застосунком</div></div>
+        <div style="width:36px"></div>
+      </div>
+      <div class="admin-panel-intro">Вітаємо в адміністративному розділі. Тут будуть доступні інструменти керування матеріалами та обліковими записами. Доступ перевіряється за роллю адміністратора в Supabase.</div>
+      <button class="admin-panel-card" id="btn-admin-shared-library" type="button">
+        <span class="admin-panel-card-icon">📚</span>
+        <span class="admin-panel-card-copy"><strong>Спільна бібліотека</strong><small>Додавання, редагування та видалення документів для всіх користувачів</small></span>
+        <span class="admin-panel-card-arrow">›</span>
+      </button>
+      <button class="admin-panel-card" id="btn-admin-users" type="button">
+        <span class="admin-panel-card-icon">👥</span>
+        <span class="admin-panel-card-copy"><strong>Користувачі</strong><small>Перегляд облікових записів і ролей</small></span>
+        <span class="admin-panel-card-arrow">›</span>
+      </button>
+      <button class="admin-panel-card" id="btn-admin-personal-library" type="button">
+        <span class="admin-panel-card-icon">🗂️</span>
+        <span class="admin-panel-card-copy"><strong>Особиста бібліотека</strong><small>Перевірка структури особистих документів</small></span>
+        <span class="admin-panel-card-arrow">›</span>
+      </button>
     </section>
 
     <div id="avatar-picker-overlay" class="avatar-picker-overlay" aria-hidden="true">
@@ -19683,6 +19758,8 @@
       }
     }
     initializeTelegramAuth();
+    window.addEventListener("medical-auth-ready", updateAdminEntry);
+
 
     function switchScreen(screenId) {
       document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
@@ -20299,6 +20376,24 @@
       reader.readAsDataURL(file);
     }
 
+    function updateAdminEntry() {
+      const button = document.getElementById("btn-open-admin-panel");
+      if (!button) return;
+      const auth = window.medicalAuthState || {};
+      button.hidden = !(auth.status === "authenticated" && auth.isAdmin === true);
+    }
+
+    function openAdminPanel() {
+      const auth = window.medicalAuthState || {};
+      if (auth.status !== "authenticated" || auth.isAdmin !== true) {
+        showToast("Доступ дозволено лише адміністратору");
+        switchScreen("screen-profile");
+        return;
+      }
+      haptic("light");
+      switchScreen("screen-admin");
+    }
+
     function openProfile() {
       haptic("light");
       renderProfile();
@@ -20656,6 +20751,18 @@
     });
 
     document.getElementById("btn-open-profile").addEventListener("click", openProfile);
+    document.getElementById("btn-open-admin-panel").addEventListener("click", openAdminPanel);
+    document.getElementById("btn-admin-back").addEventListener("click", () => {
+      haptic("light");
+      renderProfile();
+      switchScreen("screen-profile");
+    });
+    ["btn-admin-shared-library","btn-admin-users","btn-admin-personal-library"].forEach(id => {
+      document.getElementById(id).addEventListener("click", () => {
+        haptic("light");
+        showToast("Цей розділ буде реалізовано на наступному етапі");
+      });
+    });
     document.getElementById("btn-profile-avatar").addEventListener("click", () => {
       haptic("light");
       showAvatarPicker();
