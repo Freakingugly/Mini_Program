@@ -19758,8 +19758,8 @@
         showToast("Не вдалося увійти через Telegram. Спробуйте відкрити Mini App ще раз.");
       }
     }
-    initializeTelegramAuth();
     window.addEventListener("medical-auth-ready", updateAdminEntry);
+    initializeTelegramAuth().finally(updateAdminEntry);
 
 
     function switchScreen(screenId) {
