@@ -280,6 +280,52 @@
       transform: scale(0.96);
     }
 
+    /* ==================== ОНОВЛЕНИЙ ГОЛОВНИЙ ЕКРАН ==================== */
+    .home-screen { justify-content:flex-start; gap:18px; padding-top:calc(16px + var(--tg-safe-top)); padding-bottom:calc(104px + var(--tg-safe-bottom)); }
+    .home-header { display:flex; align-items:center; justify-content:space-between; min-height:54px; padding-right:58px; }
+    .home-brand { display:flex; align-items:center; gap:11px; }
+    .home-brand-mark { width:42px; height:42px; display:grid; place-items:center; border-radius:14px; color:#fff; font-size:23px; font-weight:800; background:linear-gradient(135deg,var(--theme-accent),var(--theme-accent-2)); box-shadow:var(--theme-shadow); }
+    .home-brand-title { color:var(--theme-text); font-size:19px; font-weight:800; letter-spacing:-.6px; }
+    .home-brand-subtitle { color:var(--theme-muted); font-size:11px; margin-top:3px; }
+    .home-header .profile-entry { top:calc(18px + var(--tg-safe-top)); right:clamp(16px,4vw,28px); }
+    .home-progress-card { padding:18px; border:1px solid var(--theme-border); border-radius:23px; background:var(--theme-surface); box-shadow:var(--theme-shadow); backdrop-filter:blur(12px); }
+    .home-progress-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .home-eyebrow { display:block; color:var(--theme-accent); font-size:9px; font-weight:800; letter-spacing:1.2px; margin-bottom:5px; }
+    .home-progress-heading h2,.home-section-heading h2 { color:var(--theme-text); font-size:16px; font-weight:800; }
+    .home-progress-icon { width:34px; height:34px; display:grid; place-items:center; border-radius:12px; color:var(--theme-accent); background:var(--theme-answer); font-size:20px; }
+    .home-progress-metrics { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 13px; }
+    .home-progress-metrics div { display:flex; flex-direction:column; gap:4px; }
+    .home-progress-metrics strong { color:var(--theme-text); font-size:25px; line-height:1; font-weight:800; }
+    .home-progress-metrics span { color:var(--theme-muted); font-size:10px; }
+    .home-progress-track { height:7px; overflow:hidden; border-radius:99px; background:var(--theme-answer); }
+    .home-progress-track span { display:block; width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--theme-accent),var(--theme-accent-2)); transition:width .3s ease; }
+    .home-progress-caption { margin-top:8px; color:var(--theme-muted); font-size:10px; }
+    .home-section-heading { display:flex; align-items:center; justify-content:space-between; margin:1px 2px -5px; }
+    .home-section-heading p { margin-top:4px; color:var(--theme-muted); font-size:11px; }
+    .home-section-symbol { color:var(--theme-accent); font-size:25px; }
+    .home-screen .columns-grid { gap:12px; }
+    .home-screen .col-header { height:38px; margin-bottom:9px; border-radius:12px; box-shadow:none; color:var(--theme-text); background:var(--theme-answer); }
+    .home-screen .subject-list { gap:8px; }
+    .home-screen .subject-pill { min-height:48px; border-radius:15px; border:1px solid var(--theme-border); background:var(--theme-surface); color:var(--theme-text); box-shadow:0 4px 12px rgba(30,34,41,.035); font-size:11px; }
+    .home-screen .subject-pill.selected { border:1.5px solid var(--theme-accent); background:var(--theme-answer-selected); box-shadow:0 5px 14px var(--theme-shadow); }
+    .home-screen .diff-list { gap:8px; }
+    .home-screen .diff-card { min-height:48px; border-radius:15px; border:1px solid var(--theme-border); background:var(--theme-surface); color:var(--theme-text); box-shadow:0 4px 12px rgba(30,34,41,.035); padding:8px; font-size:11px; }
+    .home-screen .diff-card.selected { border:1.5px solid var(--theme-accent); background:var(--theme-answer-selected); box-shadow:0 5px 14px var(--theme-shadow); }
+    .home-screen .diff-badge { color:var(--theme-accent); background:var(--theme-surface-strong); }
+    .home-screen .start-cta-wrap { width:100%; margin-top:0; gap:9px; }
+    .home-screen .selected-summary { color:var(--theme-muted); background:var(--theme-surface); border:1px solid var(--theme-border); }
+    .home-screen .start-cta-btn { width:100%; max-width:none; height:58px; display:flex; align-items:center; justify-content:center; gap:12px; padding:0 22px; color:#fff; background:linear-gradient(105deg,var(--theme-accent),var(--theme-accent-2)); box-shadow:var(--theme-shadow); font-size:16px; border-radius:18px; }
+    .home-screen #btn-resume-test { border-radius:16px; }
+    .home-search-btn { width:100%; min-height:46px; display:flex; align-items:center; justify-content:center; gap:9px; border:1px solid var(--theme-border); border-radius:16px; background:var(--theme-surface); color:var(--theme-text); font:600 13px inherit; font-family:inherit; cursor:pointer; }
+    .home-search-btn span { color:var(--theme-accent); font-size:22px; }
+    .home-bottom-nav { position:fixed; z-index:20; left:50%; bottom:calc(8px + var(--tg-safe-bottom)); transform:translateX(-50%); width:min(calc(100% - 24px),640px); min-height:66px; display:grid; grid-template-columns:repeat(3,1fr); padding:7px; border:1px solid var(--theme-border); border-radius:21px; background:var(--theme-surface-strong); box-shadow:0 10px 32px rgba(20,25,35,.13); backdrop-filter:blur(18px); }
+    .home-nav-item { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:0; border-radius:14px; background:transparent; color:var(--theme-muted); font-family:inherit; cursor:pointer; }
+    .home-nav-item>span { font-size:21px; line-height:1.1; }
+    .home-nav-item small { font-size:10px; font-weight:650; }
+    .home-nav-item.active { color:var(--theme-accent); background:var(--theme-answer); }
+    .home-nav-item i { position:absolute; top:1px; right:7px; font-size:7px; font-style:normal; color:var(--theme-accent); font-weight:800; }
+    @media (max-width:360px) { .home-screen { gap:14px; } .home-brand-title { font-size:17px; } .home-progress-card { padding:15px; } .home-screen .subject-pill,.home-screen .diff-card { font-size:10px; } }
+
     /* ==================== ВЕРХНЯ ПАНЕЛЬ (ЕКРАНИ 2, 3, 4) ==================== */
     .topbar {
       display: flex;
@@ -1424,28 +1470,43 @@
 
     <!-- ==================== ЕКРАН 1: ГОЛОВНЕ МЕНЮ ==================== -->
     <section id="screen-home" class="screen home-screen active">
-      <button id="btn-open-profile" class="profile-entry" type="button" aria-label="Відкрити профіль" title="Профіль">👩🏻‍⚕️</button>
-      <div class="columns-grid">
-        <!-- Ліва колонка: Предмет -->
-        <div>
-          <div class="col-header subject-head">Предмет</div>
-          <div id="subjects-container" class="subject-list"></div>
+      <header class="home-header">
+        <div class="home-brand">
+          <span class="home-brand-mark">✚</span>
+          <div><div class="home-brand-title">Медичні тести</div><div class="home-brand-subtitle">Твій навчальний простір</div></div>
         </div>
+        <button id="btn-open-profile" class="profile-entry" type="button" aria-label="Відкрити профіль" title="Профіль">👩🏻‍⚕️</button>
+      </header>
 
-        <!-- Права колонка: Складність -->
-        <div>
-          <div class="col-header diff-head">Складність</div>
-          <div id="difficulties-container" class="diff-list"></div>
+      <section class="home-progress-card" aria-label="Навчальна статистика">
+        <div class="home-progress-heading"><div><span class="home-eyebrow">ТВІЙ РЕЗУЛЬТАТ</span><h2>Навчальний прогрес</h2></div><span class="home-progress-icon">✦</span></div>
+        <div class="home-progress-metrics">
+          <div><strong id="home-tests-count">0</strong><span>Пройдено тестів</span></div>
+          <div><strong id="home-average-score">—</strong><span>Правильних відповідей</span></div>
         </div>
+        <div class="home-progress-track"><span id="home-progress-fill"></span></div>
+        <div id="home-progress-caption" class="home-progress-caption">Пройди перший тест, щоб побачити свій прогрес</div>
+      </section>
+
+      <div class="home-section-heading"><div><h2>Обери предмет</h2><p>З чого почнемо сьогодні?</p></div><span class="home-section-symbol">✧</span></div>
+      <div class="columns-grid">
+        <div><div class="col-header subject-head">Предмет</div><div id="subjects-container" class="subject-list"></div></div>
+        <div><div class="col-header diff-head">Складність</div><div id="difficulties-container" class="diff-list"></div></div>
       </div>
 
       <div class="start-cta-wrap">
         <div id="selection-label" class="selected-summary">Анатомія • Базовий</div>
-        <button id="btn-start-test" class="start-cta-btn" type="button">Почати Тест</button>
+        <button id="btn-start-test" class="start-cta-btn" type="button"><span>Почати тестування</span><span aria-hidden="true">→</span></button>
         <button id="btn-resume-test" class="btn-gradient-pill hidden" type="button">Продовжити незавершений тест</button>
       </div>
-      <button id="btn-open-question-search" class="btn-gradient-pill" type="button" style="margin:10px auto 0;display:block;width:min(100%,320px);">🔎 Пошук запитань</button>
-     </section>
+      <button id="btn-open-question-search" class="home-search-btn" type="button"><span>⌕</span> Пошук запитань</button>
+
+      <nav class="home-bottom-nav" aria-label="Основна навігація">
+        <button class="home-nav-item active" type="button" aria-current="page"><span>⌂</span><small>Головна</small></button>
+        <button id="btn-open-library" class="home-nav-item" type="button"><span>▤</span><small>Бібліотека</small><i>Скоро</i></button>
+        <button id="btn-nav-profile" class="home-nav-item" type="button"><span>◉</span><small>Профіль</small></button>
+      </nav>
+    </section>
 
     <!-- ==================== БАНК ЗАПИТАНЬ / ПОШУК ==================== -->
     <section id="screen-question-search" class="screen">
@@ -19629,6 +19690,18 @@
       });
     }
 
+    function renderHomeProgress() {
+      const history = typeof readHistory === "function" ? readHistory() : [];
+      const count = history.length;
+      const average = count ? Math.round(history.reduce((sum, item) => sum + (Number(item.score) || 0), 0) / count) : null;
+      document.getElementById("home-tests-count").textContent = String(count);
+      document.getElementById("home-average-score").textContent = average === null ? "—" : average + "%";
+      document.getElementById("home-progress-fill").style.width = (average === null ? 0 : average) + "%";
+      document.getElementById("home-progress-caption").textContent = count
+        ? "Середній результат за " + count + (count === 1 ? " завершений тест" : count < 5 ? " завершені тести" : " завершених тестів")
+        : "Пройди перший тест, щоб побачити свій прогрес";
+    }
+
     /* ==================== РЕНДЕР ЕКРАНУ 1 (ГОЛОВНЕ МЕНЮ) ==================== */
     function renderHomeMenu() {
       const subjectsWrap = document.getElementById("subjects-container");
@@ -19639,7 +19712,8 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "subject-pill" + (state.selectedSubject.id === subj.id ? " selected" : "");
-        btn.textContent = subj.label;
+        const subjectIcons = {anatomy:"🦴",pharmacology:"💊",biochemistry:"🧪",physiology:"🫀",pathology:"🩺",microbiology:"🔬",therapy:"🩻",surgery:"⚕️"};
+        btn.textContent = (subjectIcons[subj.id] || "✚") + "  " + subj.label;
         btn.addEventListener("click", () => {
           haptic("light");
           state.selectedSubject = subj;
@@ -19674,6 +19748,7 @@
 
       document.getElementById("selection-label").textContent =
         `${state.selectedSubject.label} • ${state.selectedDifficulty.short}`;
+      renderHomeProgress();
     }
 
     /* ==================== ПОШУК ЗАПИТАНЬ ==================== */
@@ -20411,6 +20486,11 @@
     }
 
     /* Прив'язка всіх кнопок навігації */
+    document.getElementById("btn-open-library").addEventListener("click", () => {
+      haptic("light");
+      showToast("Бібліотека скоро з’явиться");
+    });
+    document.getElementById("btn-nav-profile").addEventListener("click", openProfile);
     document.getElementById("btn-open-question-search").addEventListener("click", async () => {
       haptic("light");
       document.getElementById("question-search-input").value = "";
