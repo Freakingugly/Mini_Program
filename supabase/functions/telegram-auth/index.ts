@@ -49,7 +49,7 @@ async function verifyTelegramInitData(initData: string, botToken: string) {
 
   const authDate = Number(params.get("auth_date"));
   const now = Math.floor(Date.now() / 1000);
-  if (!Number.isFinite(authDate) || authDate > now + 60 || now - authDate > 86400) {
+  if (!Number.isFinite(authDate) || authDate > now + 60 || now - authDate > 300) {
     throw new Error("Telegram login data expired. Reopen the Mini App and try again.");
   }
   const rawUser = params.get("user");
