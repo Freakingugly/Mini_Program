@@ -1018,6 +1018,10 @@
         min-height: 54px;
       }
     }
+  .favorite-card{background:#fff;border:1px solid #eadfe2;border-radius:18px;padding:16px;box-shadow:0 5px 18px rgba(80,40,50,.06)}
+  .favorite-card h3{font-size:15px;line-height:1.5;margin:0 0 8px;color:#342a2d}
+  .favorite-card p{font-size:13px;line-height:1.5;color:#76676c;margin:0 0 10px}
+  .favorite-remove{border:0;border-radius:999px;padding:9px 14px;background:#fff0f2;color:#b53e5b;font-weight:700}
   </style>
 </head>
 <body>
@@ -1087,6 +1091,17 @@
         <button id="btn-start-test" class="start-cta-btn" type="button">Почати Тест</button>
         <button id="btn-resume-test" class="btn-gradient-pill hidden" type="button">Продовжити незавершений тест</button>
       </div>
+      <button id="btn-open-favorites" class="btn-gradient-pill" type="button" style="margin: 0 auto 24px; display:block;">⭐ Обрані запитання</button>
+    </section>
+
+    <!-- ==================== ЕКРАН ОБРАНОГО ==================== -->
+    <section id="screen-favorites" class="screen">
+      <div class="topbar">
+        <button id="btn-favorites-back" class="icon-back-btn" type="button" aria-label="На головну">‹</button>
+        <div class="topbar-center"><div class="topbar-title">Обрані запитання</div><div class="topbar-subtitle">Збережені на цьому пристрої</div></div>
+        <div style="width:36px"></div>
+      </div>
+      <div id="favorites-list" style="display:grid;gap:14px;padding:16px 0;"></div>
     </section>
 
     <!-- ==================== ЕКРАН 2: ПРОХОДЖЕННЯ ТЕСТУ ==================== -->
@@ -1111,6 +1126,7 @@
       <div class="question-card">
         <div id="quiz-question-text" class="question-text">Текст запитання</div>
       </div>
+      <button id="btn-toggle-favorite" type="button" class="btn-gradient-pill" style="margin: 10px auto 16px; display:block;">☆ Додати в обране</button>
 
       <div id="quiz-options-list" class="options-list"></div>
 
@@ -19141,6 +19157,79 @@
       window.scrollTo(0, 0);
     }
 
+    /* ==================== ОБРАНІ ЗАПИТАННЯ ==================== */
+    const FAVORITES_KEY = "med_quiz_favorites_v1";
+    function readFavorites() {
+      try {
+        const value = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+        return Array.isArray(value) ? value : [];
+      } catch (_) { return []; }
+    }
+    function favoriteId(item) {
+      return [item.subjectId, item.difficultyId, item.question].join("::");
+    }
+    function isFavoriteQuestion(question) {
+      const id = favoriteId({subjectId:state.selectedSubject.id,difficultyId:state.selectedDifficulty.id,question:question.question});
+      return readFavorites().some(item => favoriteId(item) === id);
+    }
+    function toggleCurrentFavorite() {
+      const q = state.questions[state.currentIndex];
+      if (!q) return;
+      const item = {subjectId:state.selectedSubject.id,difficultyId:state.selectedDifficulty.id,subjectLabel:state.selectedSubject.label,difficultyLabel:state.selectedDifficulty.short,question:q.question,options:q.options,correctIndex:q.correctIndex,explanation:cleanExplanation(q.explanation)};
+      const items = readFavorites();
+      const id = favoriteId(item);
+      const index = items.findIndex(saved => favoriteId(saved) === id);
+      if (index >= 0) { items.splice(index,1); showToast("Запитання видалено з обраного"); }
+      else { items.unshift(item); showToast("Запитання додано в обране"); }
+      try { localStorage.setItem(FAVORITES_KEY,JSON.stringify(items)); } catch (_) { showToast("Не вдалося зберегти обране"); }
+      updateFavoriteButton();
+    }
+    function updateFavoriteButton() {
+      const button = document.getElementById("btn-toggle-favorite");
+      const q = state.questions[state.currentIndex];
+      if (!button || !q) return;
+      const saved = isFavoriteQuestion(q);
+      button.textContent = saved ? "★ В обраному" : "☆ Додати в обране";
+    }
+    function renderFavorites() {
+      const wrap = document.getElementById("favorites-list");
+      const items = readFavorites();
+      wrap.innerHTML = "";
+      if (!items.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "Поки немає обраних запитань. Під час тесту натисніть «☆ Додати в обране».";
+        empty.style.cssText = "text-align:center;color:#76676c;padding:30px 12px;line-height:1.6";
+        wrap.appendChild(empty);
+        return;
+      }
+      items.forEach(item => {
+        const card = document.createElement("article");
+        card.className = "favorite-card";
+        const meta = document.createElement("p");
+        meta.textContent = (item.subjectLabel || "Предмет") + " • " + (item.difficultyLabel || "Рівень");
+        const title = document.createElement("h3");
+        title.textContent = item.question || "";
+        const answer = document.createElement("p");
+        answer.textContent = "Правильна відповідь: " + ((item.options || [])[item.correctIndex] || "—");
+        const explanation = document.createElement("p");
+        explanation.textContent = item.explanation || "";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "favorite-remove";
+        remove.textContent = "Прибрати з обраного";
+        remove.addEventListener("click", () => {
+          const current = readFavorites().filter(saved => favoriteId(saved) !== favoriteId(item));
+          try { localStorage.setItem(FAVORITES_KEY,JSON.stringify(current)); } catch (_) {}
+          renderFavorites();
+          showToast("Запитання видалено");
+        });
+        card.append(meta,title,answer);
+        if (item.explanation) card.appendChild(explanation);
+        card.appendChild(remove);
+        wrap.appendChild(card);
+      });
+    }
+
     /* ==================== РЕНДЕР ЕКРАНУ 1 (ГОЛОВНЕ МЕНЮ) ==================== */
     function renderHomeMenu() {
       const subjectsWrap = document.getElementById("subjects-container");
@@ -19374,6 +19463,7 @@
       document.getElementById("quiz-progress-bar").style.width = `${progressPct}%`;
 
       document.getElementById("quiz-question-text").textContent = q.question;
+      updateFavoriteButton();
 
       const optionsList = document.getElementById("quiz-options-list");
       optionsList.innerHTML = "";
@@ -19821,6 +19911,13 @@
     document.getElementById("btn-start-test").addEventListener("click", startQuiz);
     document.getElementById("btn-resume-test").addEventListener("click", resumeQuiz);
     document.getElementById("btn-next-question").addEventListener("click", goNextQuestion);
+    document.getElementById("btn-toggle-favorite").addEventListener("click", toggleCurrentFavorite);
+    document.getElementById("btn-open-favorites").addEventListener("click", () => {
+      haptic("light"); renderFavorites(); switchScreen("screen-favorites");
+    });
+    document.getElementById("btn-favorites-back").addEventListener("click", () => {
+      haptic("light"); switchScreen("screen-home");
+    });
 
     document.getElementById("btn-quiz-back").addEventListener("click", () => {
       haptic("light");
