@@ -193,6 +193,7 @@ set search_path = public
 as $$
 begin
   if new.owner_id is distinct from old.owner_id
+     and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role'
      and not public.has_role('admin') then
     raise exception 'Test owner cannot be changed';
   end if;
