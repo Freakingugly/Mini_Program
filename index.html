@@ -1315,7 +1315,7 @@
      * }
      * ============================================================================
      */
-    const TEST_BANK = {
+    let TEST_BANK = {
   "anatomy": {
     "basic": [
       {
@@ -19003,6 +19003,24 @@
      * для яких тестова база ще не завантажена. Анатомія, фармакологія
      * та біохімія вже мають повні набори по 50 запитань на кожен рівень.
      */
+    // Спільна база тестів: GitHub Pages публікує data/tests.json після оновлення Word-файлів.
+    // Вбудована база вище залишається резервною, якщо мережа тимчасово недоступна.
+    const TEST_BANK_READY = (async () => {
+      try {
+        const response = await fetch(`./data/tests.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const remoteBank = await response.json();
+        const requiredSubjects = ["anatomy", "pharmacology", "biochemistry", "physiology", "pathology", "microbiology", "therapy", "surgery"];
+        const requiredLevels = ["basic", "medium", "clinical", "mix"];
+        const valid = requiredSubjects.every(subject => remoteBank[subject] && requiredLevels.every(level => Array.isArray(remoteBank[subject][level])));
+        if (!valid) throw new Error("Неповна структура спільної бази тестів");
+        TEST_BANK = remoteBank;
+        console.info("Спільну базу тестів завантажено з GitHub.");
+      } catch (error) {
+        console.warn("Не вдалося завантажити оновлену базу тестів. Використовується вбудована резервна база.", error);
+      }
+    })();
+
     function getDemoFallbackQuestions(subjectName, diffShortName) {
       return [
         {
@@ -19223,8 +19241,9 @@
         .trim();
     }
 
-    function startQuiz() {
+    async function startQuiz() {
       haptic("medium");
+      await TEST_BANK_READY;
       const bankList =
         (TEST_BANK[state.selectedSubject.id] &&
           TEST_BANK[state.selectedSubject.id][state.selectedDifficulty.id]) ||
