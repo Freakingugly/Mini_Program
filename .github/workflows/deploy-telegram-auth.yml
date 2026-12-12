@@ -1,3 +1,4 @@
+
 name: Deploy Telegram auth function
 
 on:
@@ -9,6 +10,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -26,4 +28,6 @@ jobs:
             echo "::error::Missing GitHub Actions secret SUPABASE_ACCESS_TOKEN"
             exit 1
           fi
+
           supabase functions deploy telegram-auth --project-ref ispgwamqnlkqlnjpxtuo
+          
