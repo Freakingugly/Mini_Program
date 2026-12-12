@@ -1022,7 +1022,57 @@
   .favorite-card h3{font-size:15px;line-height:1.5;margin:0 0 8px;color:#342a2d}
   .favorite-card p{font-size:13px;line-height:1.5;color:#76676c;margin:0 0 10px}
   .favorite-remove{border:0;border-radius:999px;padding:9px 14px;background:#fff0f2;color:#b53e5b;font-weight:700}
-  </style>
+      .favorite-star-btn {
+      flex: 0 0 34px;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 1px solid rgba(255,255,255,.9);
+      border-radius: 50%;
+      background: rgba(255,255,255,.88);
+      box-shadow: 0 3px 12px rgba(30,34,41,.10);
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+      transition: transform .16s ease, background .16s ease;
+    }
+    .favorite-star-btn:active { transform: scale(.9); }
+    .favorite-star-btn.is-favorite { background: #fff0c7; border-color: #ffd36b; }
+    .profile-favorites-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 15px 16px;
+      border: 1px solid rgba(255,255,255,.9);
+      border-radius: 20px;
+      background: linear-gradient(110deg,rgba(255,255,255,.96),rgba(255,238,218,.88));
+      box-shadow: var(--shadow-soft);
+      color: var(--text-main);
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+    }
+    .profile-favorites-icon { font-size: 25px; }
+    .profile-favorites-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; }
+    .profile-favorites-copy strong { font-size: 14px; }
+    .profile-favorites-copy small { color: var(--text-muted); font-size: 11px; }
+    .profile-favorites-count {
+      min-width: 27px;
+      height: 27px;
+      padding: 0 7px;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      background: #fff0c7;
+      color: #805b17;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .profile-favorites-arrow { color: var(--text-muted); font-size: 24px; line-height: 1; }
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -1091,8 +1141,7 @@
         <button id="btn-start-test" class="start-cta-btn" type="button">Почати Тест</button>
         <button id="btn-resume-test" class="btn-gradient-pill hidden" type="button">Продовжити незавершений тест</button>
       </div>
-      <button id="btn-open-favorites" class="btn-gradient-pill" type="button" style="margin: 0 auto 24px; display:block;">⭐ Обрані запитання</button>
-    </section>
+     </section>
 
     <!-- ==================== ЕКРАН ОБРАНОГО ==================== -->
     <section id="screen-favorites" class="screen">
@@ -1117,6 +1166,7 @@
           <div id="quiz-header-sub" class="topbar-subtitle">Питання 1 / 2</div>
         </div>
         <div id="quiz-timer" class="pill-counter">⏱ 00:00</div>
+        <button id="btn-toggle-favorite" class="favorite-star-btn" type="button" aria-label="Додати запитання в обране" title="Додати в обране">🌟</button>
       </div>
 
       <div class="progress-track">
@@ -1126,9 +1176,7 @@
       <div class="question-card">
         <div id="quiz-question-text" class="question-text">Текст запитання</div>
       </div>
-      <button id="btn-toggle-favorite" type="button" class="btn-gradient-pill" style="margin: 10px auto 16px; display:block;">☆ Додати в обране</button>
-
-      <div id="quiz-options-list" class="options-list"></div>
+       <div id="quiz-options-list" class="options-list"></div>
 
       <div id="quiz-explanation" class="explanation-box">
         <div class="explain-info-icon">i</div>
@@ -1271,6 +1319,12 @@
         <div class="profile-summary"><strong id="profile-summary-tests">0</strong><span>Пройдено тестів</span></div>
         <div class="profile-summary"><strong id="profile-summary-points">0</strong><span>Середній бал</span></div>
       </div>
+      <button id="btn-profile-favorites" class="profile-favorites-card" type="button">
+        <span class="profile-favorites-icon">🌟</span>
+        <span class="profile-favorites-copy"><strong>Обрані запитання</strong><small>Ваші збережені запитання</small></span>
+        <span id="profile-favorites-count" class="profile-favorites-count">0</span>
+        <span class="profile-favorites-arrow">›</span>
+      </button>
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
     </section>
@@ -19189,7 +19243,10 @@
       const q = state.questions[state.currentIndex];
       if (!button || !q) return;
       const saved = isFavoriteQuestion(q);
-      button.textContent = saved ? "★ В обраному" : "☆ Додати в обране";
+      button.textContent = "🌟";
+      button.classList.toggle("is-favorite", saved);
+      button.setAttribute("aria-label", saved ? "Прибрати з обраного" : "Додати запитання в обране");
+      button.title = saved ? "В обраному — натисніть, щоб прибрати" : "Додати в обране";
     }
     function renderFavorites() {
       const wrap = document.getElementById("favorites-list");
@@ -19702,6 +19759,7 @@
         ? Math.round(history.reduce((sum, a) => sum + (Number(a.points) || 0), 0) / history.length)
         : 0;
       document.getElementById("profile-summary-points").textContent = average;
+      document.getElementById("profile-favorites-count").textContent = readFavorites().length;
 
       const groups = new Map();
       history.forEach(attempt => {
@@ -19912,7 +19970,7 @@
     document.getElementById("btn-resume-test").addEventListener("click", resumeQuiz);
     document.getElementById("btn-next-question").addEventListener("click", goNextQuestion);
     document.getElementById("btn-toggle-favorite").addEventListener("click", toggleCurrentFavorite);
-    document.getElementById("btn-open-favorites").addEventListener("click", () => {
+    document.getElementById("btn-profile-favorites").addEventListener("click", () => {
       haptic("light"); renderFavorites(); switchScreen("screen-favorites");
     });
     document.getElementById("btn-favorites-back").addEventListener("click", () => {
