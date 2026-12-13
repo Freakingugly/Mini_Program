@@ -22070,7 +22070,12 @@ window.addEventListener("medical-auth-ready",()=>{refresh();loadAdmin();});setTi
       status.textContent = "Контакт передано боту. Перевіряємо призначену роль…";
       setTimeout(async () => {
         try {
-          const { data, error } = await supabaseClient.from("user_roles").select("role").eq("user_id", auth().user.id);
+          const currentUserId = auth().user && auth().user.id;
+          if (!currentUserId || !window.medicalSupabase) {
+            status.textContent = "Контакт надіслано. Після входу в акаунт відкрийте застосунок знову для отримання ролі.";
+            return;
+          }
+          const { data, error } = await window.medicalSupabase.from("user_roles").select("role").eq("user_id", currentUserId);
           if (error) throw error;
           const roles = (data || []).map(row => row.role);
           window.medicalAuthState.roles = roles;
