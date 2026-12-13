@@ -6,9 +6,22 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 function normalizePhone(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const compact = value.replace(/[\\s().-]/g, "");
-  if (!/^\\+[1-9][0-9]{7,14}$/.test(compact)) return null;
-  return compact;
+
+  const compact = value.trim().replace(/[\s().-]/g, "");
+  let digits: string;
+
+  if (compact.startsWith("+")) {
+    digits = compact.slice(1);
+  } else if (compact.startsWith("00")) {
+    digits = compact.slice(2);
+  } else {
+    digits = compact;
+    // Telegram may provide a Ukrainian national-format number (0XXXXXXXXX).
+    if (/^0[0-9]{9}$/.test(digits)) digits = `38${digits}`;
+  }
+
+  if (!/^[1-9][0-9]{7,14}$/.test(digits)) return null;
+  return `+${digits}`;
 }
 
 Deno.serve(async (req: Request) => {
