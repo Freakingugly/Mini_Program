@@ -19971,6 +19971,8 @@
       try {
         if(localStorage.getItem(MANUAL_LOGOUT_KEY)==="1"){
           localStorage.removeItem(MANUAL_LOGOUT_KEY);
+          localStorage.removeItem("medical_access_mode_v1");
+          window.medicalAccessMode=null;
           window.medicalAuthState.status="initializing";
           telegramAuthPromise=initializeTelegramAuth();
         }
@@ -19983,7 +19985,8 @@
           if(teacherButton)teacherButton.disabled=false;
           return;
         }
-        try{localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1")}catch(_){}
+        try{localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1");localStorage.removeItem("medical_access_mode_v1")}catch(_){}
+        window.medicalAccessMode=null;
         haptic("success");
         showToast("Вхід успішний! Вітаємо в застосунку.");
         updateRegistrationScreen();
@@ -21193,8 +21196,8 @@
       button.disabled=false;button.textContent="↪ Вийти з акаунта";updateRegistrationScreen();switchScreen("screen-registration");showToast("Ви вийшли. Оберіть спосіб наступного входу.");
     });
     document.getElementById("btn-continue-guest").addEventListener("click",async()=>{
-      try{localStorage.removeItem(MANUAL_LOGOUT_KEY);localStorage.setItem("medical_access_mode_v1","guest");localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1");}catch(_){}
-      window.medicalAccessMode="guest";if(supabaseClient){try{await supabaseClient.auth.signOut();}catch(_){}}window.medicalAuthState.status="guest";window.medicalAuthState.user=null;window.medicalAuthState.roles=[];showToast("Ви увійшли як гість");switchScreen("screen-home");
+      try{localStorage.setItem(MANUAL_LOGOUT_KEY,"1");localStorage.setItem("medical_access_mode_v1","guest");localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1");localStorage.removeItem("medical_teacher_mode_v1")}catch(_){}
+      window.medicalAccessMode="guest";window.medicalLoginMode=null;if(supabaseClient){try{await supabaseClient.auth.signOut();}catch(_){}}window.medicalAuthState={status:"guest",user:null,roles:[],isAdmin:false};window.dispatchEvent(new CustomEvent("medical-auth-state-updated",{detail:window.medicalAuthState}));showToast("Ви увійшли як гість");switchScreen("screen-home");
     });
     document.getElementById("btn-guest-test-code").addEventListener("click",()=>loadCustomTestByCode(document.getElementById("guest-test-code").value));
     document.getElementById("guest-test-code").addEventListener("keydown",event=>{if(event.key==="Enter")loadCustomTestByCode(event.target.value);});
