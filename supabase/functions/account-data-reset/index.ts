@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anon || !service) return reply(500, { error: "Server configuration is incomplete" });
 
-  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!jwt) return reply(401, { error: "Authentication required" });
   const caller = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: auth, error: authError } = await caller.auth.getUser(jwt);
