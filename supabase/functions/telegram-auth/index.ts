@@ -17,10 +17,20 @@ function hex(bytes: ArrayBuffer) {
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function hmac(keyBytes: Uint8Array, message: string) {
-  const key = await crypto.subtle.importKey(
-    "raw", keyBytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(buffer).set(bytes);
+  return buffer;
+}
+
+async function importHmacKey(keyBytes: Uint8Array) {
+  return crypto.subtle.importKey(
+    "raw", toArrayBuffer(keyBytes), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
   );
+}
+
+async function hmac(keyBytes: Uint8Array, message: string) {
+  const key = await importHmacKey(keyBytes);
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message)));
 }
 
@@ -42,7 +52,7 @@ async function verifyTelegramInitData(initData: string, botToken: string) {
   const secretKey = await hmac(new TextEncoder().encode("WebAppData"), botToken);
   const calculatedHash = hex(await crypto.subtle.sign(
     "HMAC",
-    await crypto.subtle.importKey("raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]),
+    await importHmacKey(secretKey),
     new TextEncoder().encode(dataCheckString),
   ));
   if (!safeEqual(calculatedHash, receivedHash.toLowerCase())) throw new Error("Invalid Telegram signature");
