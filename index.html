@@ -318,7 +318,7 @@
     .home-screen #btn-resume-test { border-radius:16px; }
     .home-search-btn { width:100%; min-height:46px; display:flex; align-items:center; justify-content:center; gap:9px; border:1px solid var(--theme-border); border-radius:16px; background:var(--theme-surface); color:var(--theme-text); font:600 13px inherit; font-family:inherit; cursor:pointer; }
     .home-search-btn span { color:var(--theme-accent); font-size:22px; }
-    .home-bottom-nav { position:fixed; z-index:20; left:50%; bottom:calc(8px + var(--tg-safe-bottom)); transform:translateX(-50%); width:min(calc(100% - 24px),640px); min-height:66px; display:grid; grid-template-columns:repeat(3,1fr); padding:7px; border:1px solid var(--theme-border); border-radius:21px; background:var(--theme-surface-strong); box-shadow:0 10px 32px rgba(20,25,35,.13); backdrop-filter:blur(18px); }
+    .home-bottom-nav { position:fixed; z-index:20; left:50%; bottom:calc(8px + var(--tg-safe-bottom)); transform:translateX(-50%); width:min(calc(100% - 24px),640px); min-height:66px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:7px; border:1px solid var(--theme-border); border-radius:21px; background:var(--theme-surface-strong); box-shadow:0 10px 32px rgba(20,25,35,.13); backdrop-filter:blur(18px); }
     .home-nav-item { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:0; border-radius:14px; background:transparent; color:var(--theme-muted); font-family:inherit; cursor:pointer; }
     .home-nav-item>span { font-size:21px; line-height:1.1; }
     .home-nav-item small { font-size:10px; font-weight:650; }
@@ -21615,7 +21615,8 @@ function updateAccountType(){
  if(a.status==="initializing")label="Перевіряємо…";
  else if(a.status==="authenticated"){
   if(a.isAdmin||roles.includes("admin")||roles.includes("moderator"))label="Модератор";
-  else if(roles.includes("teacher")||teacherMode)label="Викладач";
+  else if(roles.includes("teacher"))label="Викладач";
+  else if(teacherMode)label="Кандидат у викладачі";
   else label="Студент";
  } else if(a.status==="error"||a.status==="unavailable")label="Не вдалося перевірити";
  el.textContent=label;
@@ -21633,12 +21634,14 @@ async function loadTests(){const d=await api("teacher-tests",{action:"list"}),bo
 async function refresh(){
  const a=auth(),roles=Array.isArray(a.roles)?a.roles:[];
  let teacherMode=false;try{teacherMode=localStorage.getItem("medical_teacher_mode_v1")==="1"}catch(_){}
- const teacher= a.status==="authenticated"&&(a.isAdmin||roles.includes("admin")||roles.includes("moderator")||roles.includes("teacher")||teacherMode);
- setTeacherNav(teacher);
+ const authenticated=a.status==="authenticated";
+ const approvedTeacher=authenticated&&(a.isAdmin||roles.includes("admin")||roles.includes("teacher"));
+ setTeacherNav(approvedTeacher||(authenticated&&teacherMode));
  updateAccountType();
- if(a.status!=="authenticated")return;
- $("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;
- if(teacher){try{await loadTests();}catch(e){console.error("Не вдалося завантажити тести викладача:",e);}}
+ if(!authenticated)return;
+ $("teacher-apply-section").hidden=approvedTeacher;
+ $("teacher-dashboard").hidden=!approvedTeacher;
+ if(approvedTeacher){try{await loadTests();}catch(e){console.error("Не вдалося завантажити тести викладача:",e);}}
 }
 function openTeacherScreen(){if(!activateAppScreen("screen-teacher")){toast("Не вдалося знайти екран викладача. Перейдіть на головну сторінку.");activateAppScreen("screen-home");return;}refresh();}
 window.medicalOpenTeacherScreen=openTeacherScreen;
