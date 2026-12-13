@@ -13,7 +13,7 @@ create index if not exists custom_tests_moderation_status_idx
 
 create table if not exists public.moderation_cases (
   id uuid primary key default gen_random_uuid(),
-  reporter_id uuid not null references auth.users(id) on delete set null,
+  reporter_id uuid references auth.users(id) on delete set null,
   target_type text not null check (target_type in ('user','test')),
   target_id uuid not null,
   reason text not null check (char_length(trim(reason)) between 3 and 120),
@@ -49,3 +49,17 @@ insert into public.role_permissions(role, permission) values
   ('moderator','attempt.read_all'),
   ('moderator','audit.read')
 on conflict (role, permission) do nothing;
+
+-- Trusted Edge Functions use the service_role JWT and are the only callers allowed
+-- to change account status after the browser-facing table privileges are revoked.
+create or replace function public.guard_profile_status()
+returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if new.status is distinct from old.status
+     and coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role'
+     and not public.has_permission('profile.suspend') then
+    raise exception 'Insufficient permission to change profile status';
+  end if;
+  return new;
+end;
+$$;
