@@ -92,14 +92,27 @@ if (html.includes("SUPABASE_SERVICE_ROLE_KEY") || html.includes("TELEGRAM_BOT_TO
   fail("A server-only secret name appears in the browser application.");
 } else pass("No server-only secret names are exposed in index.html.");
 
-// Verify theme picker options map to actual theme styles.
+// Verify theme picker options, explicit CSS palettes, and the default light theme.
 const themeMatch = html.match(/const APP_THEMES\s*=\s*\[([^\]]+)\]/);
 if (!themeMatch) fail("APP_THEMES list was not found.");
 else {
   const themes = [...themeMatch[1].matchAll(/["']([a-z0-9_-]+)["']/g)].map((match) => match[1]);
-  const missingThemes = themes.filter((theme) => !html.includes('data-app-theme="' + theme + '"'));
-  if (missingThemes.length) fail("Theme styles are missing for: " + missingThemes.join(", "));
-  else pass("Theme options have matching CSS selectors (" + themes.join(", ") + ").");
+  const missingThemes = themes.filter((theme) => !html.includes('html[data-app-theme="' + theme + '"]'));
+  const pickerThemes = [...html.matchAll(/data-theme-choice="([a-z0-9_-]+)"/g)].map((match) => match[1]);
+  const missingChoices = themes.filter((theme) => !pickerThemes.includes(theme));
+  const extraChoices = pickerThemes.filter((theme) => !themes.includes(theme));
+  if (missingThemes.length) fail("Explicit CSS palettes are missing for: " + missingThemes.join(", "));
+  else pass("Every selectable theme has an explicit CSS palette (" + themes.join(", ") + ").");
+  if (missingChoices.length || extraChoices.length) fail("Theme picker and APP_THEMES are inconsistent. Missing: " + missingChoices.join(", ") + "; extra: " + extraChoices.join(", "));
+  else pass("Theme picker options exactly match APP_THEMES.");
+  if (!html.includes('const safeTheme = APP_THEMES.includes(theme) ? theme : "light";') ||
+      !html.includes('localStorage.getItem(APP_THEME_KEY) || "light"') ||
+      !html.includes('data-theme-choice="light" aria-pressed="true"')) {
+    fail("The light theme must be selected by default for new or invalid theme settings.");
+  } else pass("The light theme is the default and is selected in the theme picker.");
+  if (html.includes('data-app-theme="pair"') || pickerThemes.includes("pair")) {
+    fail("The unused pair theme must not remain in the application.");
+  } else pass("The unused pair theme has been removed.");
 }
 
 if (!html.includes('fetch("./data/tests.json", { cache: "no-cache" })') || html.includes("data/tests.json?v=")) {
