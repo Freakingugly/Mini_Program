@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.teacher-tests]
 verify_jwt = false
+
+[functions.submit-test-attempt]
+verify_jwt = false
