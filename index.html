@@ -19920,7 +19920,7 @@
     window.addEventListener("medical-auth-ready", updateAdminEntry);
     // Зберігаємо Promise авторизації, щоб дії з головного екрана могли дочекатися її завершення.
     let telegramAuthPromise = initializeTelegramAuth();
-    telegramAuthPromise.finally(async () => { updateAdminEntry(); updateRegistrationScreen(); if (isGuestAccessMode() && supabaseClient) { try { await supabaseClient.auth.signOut(); window.medicalAuthState.status = "guest"; window.medicalAuthState.user = null; window.medicalAuthState.roles = []; } catch (_) {} } });
+    telegramAuthPromise.finally(async () => { updateAdminEntry(); updateRegistrationScreen(); if (isGuestAccessMode() && supabaseClient) { try { await supabaseClient.auth.signOut(); window.medicalAuthState = { status: "guest", user: null, roles: [], isAdmin: false }; } catch (_) {} } window.dispatchEvent(new CustomEvent("medical-auth-state-updated", { detail: window.medicalAuthState })); });
 
 
     const REGISTRATION_COMPLETE_KEY = "medical_registration_completed_v1";
@@ -19948,7 +19948,7 @@
       }
       try{localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1")}catch(_){}
       haptic("success");showToast("Вхід успішний! Вітаємо в застосунку.");updateRegistrationScreen();
-      if(window.medicalLoginMode==="teacher"){window.medicalLoginMode=null;switchScreen("screen-teacher");window.dispatchEvent(new CustomEvent("medical-teacher-login-requested"));}
+      if(window.medicalLoginMode==="teacher"){window.medicalLoginMode=null;try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){} if(typeof window.medicalOpenTeacherScreen==="function")window.medicalOpenTeacherScreen();else if(document.getElementById("screen-teacher"))switchScreen("screen-teacher");else{status.textContent="Кабінет викладача ще завантажується. Спробуйте ще раз.";button.disabled=false;return;} window.dispatchEvent(new CustomEvent("medical-teacher-login-requested"));}
       else {window.medicalLoginMode=null;switchScreen("screen-home");}
     }
 
@@ -21110,12 +21110,12 @@
 
     /* Прив'язка всіх кнопок навігації */
     document.getElementById("btn-registration-continue").addEventListener("click", completeRegistration);
-    document.getElementById("btn-login-teacher").addEventListener("click",()=>{window.medicalLoginMode="teacher";completeRegistration();});
+    document.getElementById("btn-login-teacher").addEventListener("click",()=>{window.medicalLoginMode="teacher";try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){} completeRegistration();});
     document.getElementById("btn-profile-logout").addEventListener("click",async()=>{
       const button=document.getElementById("btn-profile-logout");button.disabled=true;button.textContent="Вихід…";
       try{if(supabaseClient)await supabaseClient.auth.signOut();}catch(error){console.error("Sign out error:",error);}
       try{localStorage.setItem(MANUAL_LOGOUT_KEY,"1");localStorage.removeItem(REGISTRATION_COMPLETE_KEY);localStorage.removeItem("medical_access_mode_v1");}catch(_){}
-      window.medicalAccessMode=null;window.medicalAuthState={status:"guest",user:null,roles:[],isAdmin:false};window.medicalLoginMode=null;
+      window.medicalAccessMode=null;window.medicalAuthState={status:"guest",user:null,roles:[],isAdmin:false};window.medicalLoginMode=null;try{localStorage.removeItem("medical_teacher_mode_v1")}catch(_){} window.dispatchEvent(new CustomEvent("medical-auth-state-updated",{detail:window.medicalAuthState}));
       button.disabled=false;button.textContent="↪ Вийти з акаунта";updateRegistrationScreen();switchScreen("screen-registration");showToast("Ви вийшли. Оберіть спосіб наступного входу.");
     });
     document.getElementById("btn-continue-guest").addEventListener("click",async()=>{
@@ -21536,13 +21536,14 @@ function setTeacherNav(visible){if(teacherNav)teacherNav.hidden=!visible;if(nav)
 function updateAccountType(){
  const el=$("profile-account-type");if(!el)return;
  const a=auth(),roles=Array.isArray(a.roles)?a.roles:[];
+ let teacherMode=false;try{teacherMode=localStorage.getItem("medical_teacher_mode_v1")==="1"}catch(_){}
  let label="Гість";
  if(a.status==="initializing")label="Перевіряємо…";
  else if(a.status==="authenticated"){
   if(a.isAdmin||roles.includes("admin")||roles.includes("moderator"))label="Модератор";
-  else if(roles.includes("teacher"))label="Викладач";
+  else if(roles.includes("teacher")||teacherMode)label="Викладач";
   else label="Студент";
- }
+ } else if(a.status==="error"||a.status==="unavailable")label="Не вдалося перевірити";
  el.textContent=label;
 }
 updateAccountType();
@@ -21557,17 +21558,22 @@ function collect(){return Array.from(document.querySelectorAll("#teacher-questio
 async function loadTests(){const d=await api("teacher-tests",{action:"list"}),box=$("teacher-tests-list");box.innerHTML="";if(!d.tests||!d.tests.length){box.textContent="Поки що тестів немає.";return;}d.tests.forEach(t=>{const row=document.createElement("div");row.className="teacher-test-row";row.innerHTML='<strong>'+esc(t.title)+'</strong><div class="teacher-muted">'+(t.is_published?"Опублікований":"Чернетка")+'</div><button class="teacher-secondary" data-pub="'+esc(t.id)+'" data-value="'+(!t.is_published)+'">'+(t.is_published?"Зняти з публікації":"Опублікувати")+'</button><button class="teacher-secondary" data-res="'+esc(t.id)+'">Результати</button><button class="teacher-secondary" data-copy="'+esc(t.share_token)+'">Копіювати посилання</button><div id="res-'+esc(t.id)+'"></div>';box.appendChild(row);});}
 async function refresh(){
  const a=auth(),roles=Array.isArray(a.roles)?a.roles:[];
- const teacher= a.status==="authenticated"&&(a.isAdmin||roles.includes("admin")||roles.includes("moderator")||roles.includes("teacher"));
+ let teacherMode=false;try{teacherMode=localStorage.getItem("medical_teacher_mode_v1")==="1"}catch(_){}
+ const teacher= a.status==="authenticated"&&(a.isAdmin||roles.includes("admin")||roles.includes("moderator")||roles.includes("teacher")||teacherMode);
  setTeacherNav(teacher);
  updateAccountType();
  if(a.status!=="authenticated")return;
  $("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;
  if(teacher){try{await loadTests();}catch(e){console.error("Не вдалося завантажити тести викладача:",e);}}
 }
+function openTeacherScreen(){const target=$("screen-teacher");if(!target){toast("Кабінет викладача ще завантажується. Перезапустіть застосунок.");return;}document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));target.classList.add("active");document.body.dataset.currentScreen="screen-teacher";window.scrollTo(0,0);refresh();}
+window.medicalOpenTeacherScreen=openTeacherScreen;
 window.addEventListener("medical-auth-ready",refresh);
-if(auth().status==="authenticated")refresh();
-teacherNav?.addEventListener("click",()=>{if(auth().status!=="authenticated"){toast("Увійдіть через Telegram.");return;}switchScreen("screen-teacher");refresh();});
-window.addEventListener("medical-teacher-login-requested",()=>{refresh();});
+window.addEventListener("medical-auth-state-updated",refresh);
+if(auth().status==="authenticated"||auth().status!=="initializing")refresh();
+let authChecks=0;const authWatch=setInterval(()=>{updateAccountType();refresh();authChecks++;if(auth().status!=="initializing"||authChecks>=24)clearInterval(authWatch);},250);
+teacherNav?.addEventListener("click",()=>{if(auth().status!=="authenticated"){toast("Спочатку увійдіть через Telegram.");return;}openTeacherScreen();});
+window.addEventListener("medical-teacher-login-requested",()=>{openTeacherScreen();refresh();});
 $("teacher-back").addEventListener("click",()=>switchScreen("screen-profile"));
 $("teacher-add-question").addEventListener("click",addQuestion);addQuestion();
 $("teacher-question-list").addEventListener("click",e=>{if(e.target.classList.contains("tq-remove"))e.target.closest(".teacher-question").remove();});
