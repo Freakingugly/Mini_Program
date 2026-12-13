@@ -176,6 +176,54 @@ Deno.serve(async (req: Request) => {
     return reply(200, { success: true, audit_recorded: audited });
   }
 
+  if (action === "create_preassigned_role") {
+    const denied = adminRequired(); if (denied) return denied;
+    const rawPhone = String(body.phone || "").trim();
+    const phone = rawPhone.replace(/[\\s().-]/g, "");
+    const role = String(body.role || "");
+    if (!/^\\+[1-9][0-9]{7,14}$/.test(phone) || !["admin", "moderator"].includes(role)) {
+      return reply(400, { error: "Вкажіть номер у міжнародному форматі +380… та роль адміністратора або модератора." });
+    }
+    const { data, error } = await db.from("preassigned_roles").insert({
+      phone_e164: phone, role, created_by: actorId,
+    }).select("id,phone_e164,role,status,created_at").single();
+    if (error) {
+      if (error.code === "23505") return reply(409, { error: "Для цього номера вже є попереднє призначення." });
+      return reply(500, { error: "Не вдалося створити попереднє призначення." });
+    }
+    await db.from("preassigned_role_audit").insert({
+      actor_id: actorId, assignment_id: data.id, action: "role.preassigned",
+      details: { phone_e164: phone, role },
+    });
+    return reply(201, { assignment: data });
+  }
+
+  if (action === "list_preassigned_roles") {
+    const denied = adminRequired(); if (denied) return denied;
+    const { data, error } = await db.from("preassigned_roles")
+      .select("id,phone_e164,role,status,created_at,claimed_at,claimed_telegram_id")
+      .order("created_at", { ascending: false }).limit(100);
+    if (error) return reply(500, { error: "Не вдалося завантажити попередні призначення." });
+    return reply(200, { assignments: data || [] });
+  }
+
+  if (action === "revoke_preassigned_role") {
+    const denied = adminRequired(); if (denied) return denied;
+    const id = String(body.assignment_id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return reply(400, { error: "Некоректний ідентифікатор призначення." });
+    const { data, error } = await db.from("preassigned_roles").update({
+      status: "revoked", revoked_by: actorId, revoked_at: new Date().toISOString(),
+    }).eq("id", id).eq("status", "pending")
+      .select("id,phone_e164,role,status").maybeSingle();
+    if (error) return reply(500, { error: "Не вдалося скасувати призначення." });
+    if (!data) return reply(409, { error: "Призначення вже використане або скасоване." });
+    await db.from("preassigned_role_audit").insert({
+      actor_id: actorId, assignment_id: id, action: "role.preassignment_revoked",
+      details: { phone_e164: data.phone_e164, role: data.role },
+    });
+    return reply(200, { assignment: data });
+  }
+
   if (action === "list_tests") {
     const denied = staffRequired(); if (denied) return denied;
     const { data: tests, error } = await db.from("custom_tests")
