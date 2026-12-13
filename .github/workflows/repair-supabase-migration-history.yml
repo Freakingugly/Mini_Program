@@ -1,0 +1,70 @@
+name: Repair Supabase migration history
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type REPAIR to reconcile migration history metadata"
+        required: true
+        type: string
+
+jobs:
+  repair:
+    if: ${{ inputs.confirm == 'REPAIR' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Verify current remote history and repair metadata
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL:-}" ]; then
+            echo "::error::Missing SUPABASE_DB_URL repository secret."
+            exit 1
+          fi
+
+          echo "=== Checking current migration history ==="
+          history="$(supabase migration list --db-url "$SUPABASE_DB_URL")"
+          printf '%s\n' "$history"
+
+          expected_remote="$(printf '%s\n' 20261213223509 20261213223711 20261213223731 20261213223818 | sort)"
+          actual_remote="$(printf '%s\n' "$history" | awk -F'|' 'NR > 2 && NF >= 3 { gsub(/[` ]/, "", $2); if ($2 ~ /^[0-9]+$/) print $2 }' | sort)"
+
+          if [ "$actual_remote" != "$expected_remote" ]; then
+            echo "::error::Remote migration history differs from the four reviewed entries. No changes were made."
+            exit 1
+          fi
+
+          echo "=== Reverting four incorrectly timestamped ledger entries ==="
+          supabase migration repair --db-url "$SUPABASE_DB_URL" 20261213223509 20261213223711 20261213223731 20261213223818 --status reverted
+
+          echo "=== Marking the 11 repository migrations as applied ==="
+          supabase migration repair --db-url "$SUPABASE_DB_URL" 202612120001 202612120002 202612130001 202612130002 202612130003 202612130004 202612130005 202612130006 202612140001 202612140002 202612140003 --status applied
+
+          echo "=== Verifying reconciled migration history ==="
+          final_history="$(supabase migration list --db-url "$SUPABASE_DB_URL")"
+          printf '%s\n' "$final_history"
+
+          missing=0
+          for version in 202612120001 202612120002 202612130001 202612130002 202612130003 202612130004 202612130005 202612130006 202612140001 202612140002 202612140003; do
+            if ! printf '%s\n' "$final_history" | grep -Fq "`$version`"; then
+              echo "::error::Expected migration $version is missing from final history."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          if printf '%s\n' "$final_history" | grep -E '20261213223509|20261213223711|20261213223731|20261213223818'; then
+            echo "::error::An incorrect timestamp entry remains in final history."
+            exit 1
+          fi
+          echo "Migration history repair completed and verified."
