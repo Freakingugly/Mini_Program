@@ -73,6 +73,21 @@ if (!teacherRefresh.includes("const approvedTeacher=authenticated&&") ||
   fail("Teacher applicants must not receive the approved teacher dashboard.");
 } else pass("Teacher application and approved dashboard access are separated.");
 
+const guestStart = html.indexOf('getElementById("btn-continue-guest")');
+const guestEnd = html.indexOf("\\n    });", guestStart);
+const guestHandler = guestStart >= 0 && guestEnd > guestStart ? html.slice(guestStart, guestEnd) : "";
+const registrationStart = html.indexOf("async function completeRegistration(){");
+const registrationEnd = html.indexOf("\\n    function switchScreen", registrationStart);
+const registrationBlock = registrationStart >= 0 && registrationEnd > registrationStart ? html.slice(registrationStart, registrationEnd) : "";
+if (!guestHandler.includes('localStorage.setItem(MANUAL_LOGOUT_KEY,"1")') ||
+    !guestHandler.includes('localStorage.setItem("medical_access_mode_v1","guest")')) {
+  fail("Guest mode must persist across Mini App reloads.");
+} else pass("Guest mode persists across reloads.");
+if (!registrationBlock.includes('localStorage.removeItem("medical_access_mode_v1")') ||
+    !registrationBlock.includes("window.medicalAccessMode=null")) {
+  fail("Telegram login must clear stale guest mode before using the account.");
+} else pass("Telegram login clears stale guest mode.");
+
 if (html.includes("SUPABASE_SERVICE_ROLE_KEY") || html.includes("TELEGRAM_BOT_TOKEN")) {
   fail("A server-only secret name appears in the browser application.");
 } else pass("No server-only secret names are exposed in index.html.");
@@ -86,6 +101,14 @@ else {
   if (missingThemes.length) fail("Theme styles are missing for: " + missingThemes.join(", "));
   else pass("Theme options have matching CSS selectors (" + themes.join(", ") + ").");
 }
+
+const supabaseConfig = fs.readFileSync(path.join(root, "supabase/config.toml"), "utf8");
+const deployWorkflow = fs.readFileSync(path.join(root, ".github/workflows/deploy-telegram-auth.yml"), "utf8");
+if (!supabaseConfig.includes("[functions.submit-test-attempt]\\nverify_jwt = false") ||
+    !deployWorkflow.includes("functions deploy submit-test-attempt") ||
+    !deployWorkflow.includes("--no-verify-jwt")) {
+  fail("Guest test submission must be deployed with gateway JWT verification disabled.");
+} else pass("Guest test submission deployment settings are present.");
 
 for (const file of ["supabase/functions/teacher-role/index.ts", "supabase/functions/teacher-tests/index.ts"]) {
   const source = fs.readFileSync(path.join(root, file), "utf8");
