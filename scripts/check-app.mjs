@@ -74,10 +74,10 @@ if (!teacherRefresh.includes("const approvedTeacher=authenticated&&") ||
 } else pass("Teacher application and approved dashboard access are separated.");
 
 const guestStart = html.indexOf('getElementById("btn-continue-guest")');
-const guestEnd = html.indexOf("\\n    });", guestStart);
+const guestEnd = html.indexOf("\n    });", guestStart);
 const guestHandler = guestStart >= 0 && guestEnd > guestStart ? html.slice(guestStart, guestEnd) : "";
 const registrationStart = html.indexOf("async function completeRegistration(){");
-const registrationEnd = html.indexOf("\\n    function switchScreen", registrationStart);
+const registrationEnd = html.indexOf("\n    function switchScreen", registrationStart);
 const registrationBlock = registrationStart >= 0 && registrationEnd > registrationStart ? html.slice(registrationStart, registrationEnd) : "";
 if (!guestHandler.includes('localStorage.setItem(MANUAL_LOGOUT_KEY,"1")') ||
     !guestHandler.includes('localStorage.setItem("medical_access_mode_v1","guest")')) {
@@ -104,7 +104,7 @@ else {
 
 const supabaseConfig = fs.readFileSync(path.join(root, "supabase/config.toml"), "utf8");
 const deployWorkflow = fs.readFileSync(path.join(root, ".github/workflows/deploy-telegram-auth.yml"), "utf8");
-if (!supabaseConfig.includes("[functions.submit-test-attempt]\\nverify_jwt = false") ||
+if (!supabaseConfig.includes("[functions.submit-test-attempt]\nverify_jwt = false") ||
     !deployWorkflow.includes("functions deploy submit-test-attempt") ||
     !deployWorkflow.includes("--no-verify-jwt")) {
   fail("Guest test submission must be deployed with gateway JWT verification disabled.");
