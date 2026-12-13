@@ -138,6 +138,23 @@ if (!supabaseConfig.includes("[functions.submit-test-attempt]\nverify_jwt = fals
   fail("Guest test submission must be deployed with gateway JWT verification disabled.");
 } else pass("Guest test submission deployment settings are present.");
 
+const libraryMigration = fs.readFileSync(path.join(root, "supabase/migrations/202612130002_enforce_active_user_library_access.sql"), "utf8");
+const requiredPolicies = [
+  "library documents readable by audience",
+  "admins add shared or users add personal documents",
+  "admins or owners update library documents",
+  "admins or owners delete library documents",
+  "library files readable by audience",
+  "admins upload shared or users upload personal files",
+  "admins or owners update library files",
+  "admins or owners delete library files",
+];
+const missingPolicies = requiredPolicies.filter((policy) => !libraryMigration.includes(policy));
+const activeChecks = [...libraryMigration.matchAll(/public\\.is_active_user\\(\\)/g)].length;
+if (missingPolicies.length || activeChecks < 10) {
+  fail("The library security migration is missing active-user checks or policies.");
+} else pass("Library access policies require an active account.");
+
 for (const file of ["supabase/functions/teacher-role/index.ts", "supabase/functions/teacher-tests/index.ts"]) {
   const source = fs.readFileSync(path.join(root, file), "utf8");
   if (!source.includes('replace(/^Bearer\\s+/i,"").trim()')) {
