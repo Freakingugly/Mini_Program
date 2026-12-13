@@ -180,6 +180,16 @@ Deno.serve(async (req: Request) => {
     }).eq("telegram_id", telegramUser.id);
   }
 
+  // If this Telegram account previously shared its own contact, atomically claim a matching pending role.
+  const { error: claimError } = await admin.rpc("claim_preassigned_role", {
+    p_telegram_id: telegramUser.id,
+    p_auth_user_id: authUserId,
+  });
+  if (claimError) {
+    console.error("Preassigned role claim failed:", claimError.message);
+    return json(500, { error: "Could not apply preassigned role" });
+  }
+
   const { data: sessionData, error: signInError } = await publicClient.auth.signInWithPassword({
     email,
     password,
