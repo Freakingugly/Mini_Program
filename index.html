@@ -20235,23 +20235,35 @@
       });
     }
 
+    let questionSearchIndex = null;
+    function getQuestionSearchIndex() {
+      if (questionSearchIndex) return questionSearchIndex;
+      questionSearchIndex = [];
+      SUBJECTS.forEach(subject => {
+        DIFFICULTIES.forEach(level => {
+          const questions = (TEST_BANK[subject.id] && TEST_BANK[subject.id][level.id]) || [];
+          questions.forEach((question, index) => {
+            questionSearchIndex.push({
+              subject, level, question, index,
+              searchable: [question.question, ...(question.options || []), question.explanation || ""]
+                .join(" ").toLocaleLowerCase("uk")
+            });
+          });
+        });
+      });
+      return questionSearchIndex;
+    }
+
     async function renderQuestionSearch() {
       await TEST_BANK_READY;
       const query = document.getElementById("question-search-input").value.trim().toLocaleLowerCase("uk");
       const subjectId = document.getElementById("question-search-subject").value;
       const levelId = document.getElementById("question-search-level").value;
-      const results = [];
-      SUBJECTS.forEach(subject => {
-        if (subjectId !== "all" && subject.id !== subjectId) return;
-        DIFFICULTIES.forEach(level => {
-          if (levelId !== "all" && level.id !== levelId) return;
-          const questions = (TEST_BANK[subject.id] && TEST_BANK[subject.id][level.id]) || [];
-          questions.forEach((question, index) => {
-            const searchable = [question.question, ...(question.options || []), question.explanation || ""].join(" ").toLocaleLowerCase("uk");
-            if (!query || searchable.includes(query)) results.push({subject, level, question, index});
-          });
-        });
-      });
+      const results = getQuestionSearchIndex().filter(item =>
+        (subjectId === "all" || item.subject.id === subjectId) &&
+        (levelId === "all" || item.level.id === levelId) &&
+        (!query || item.searchable.includes(query))
+      );
       const wrap = document.getElementById("question-search-results");
       const count = document.getElementById("question-search-count");
       wrap.innerHTML = "";
@@ -21478,7 +21490,15 @@
     document.getElementById("btn-question-search-back").addEventListener("click", () => {
       haptic("light"); switchScreen("screen-home");
     });
-    document.getElementById("question-search-input").addEventListener("input", renderQuestionSearch);
+    let questionSearchTimer = null;
+    function scheduleQuestionSearch() {
+      clearTimeout(questionSearchTimer);
+      questionSearchTimer = setTimeout(() => {
+        questionSearchTimer = null;
+        renderQuestionSearch();
+      }, 120);
+    }
+    document.getElementById("question-search-input").addEventListener("input", scheduleQuestionSearch);
     document.getElementById("question-search-subject").addEventListener("change", renderQuestionSearch);
     document.getElementById("question-search-level").addEventListener("change", renderQuestionSearch);
 
