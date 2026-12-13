@@ -1435,6 +1435,7 @@
 
     /* ==================== АДМІН-ПАНЕЛЬ ==================== */
     .admin-entry-card[hidden] { display:none; }
+    .admin-panel-card[hidden], .teacher-secondary[hidden] { display:none !important; }
     .admin-entry-card {
       width:100%; margin:18px 0 4px; padding:16px;
       display:flex; align-items:center; gap:13px; text-align:left;
@@ -1691,6 +1692,7 @@
         <div id="custom-test-stage">
           <h2 id="custom-test-title">Тест викладача</h2>
           <p id="custom-test-description" class="custom-test-muted"></p>
+          <button id="custom-test-report" class="teacher-secondary" type="button" hidden style="margin:8px 0">⚑ Поскаржитися на тест</button>
           <div id="custom-test-participant" class="guest-participant-form">
             <label id="custom-test-name-label" class="custom-test-muted">Твоє ім’я (обов’язково)</label>
             <input id="custom-test-name" maxlength="120" placeholder="Наприклад, Іван Петренко" autocomplete="name">
@@ -1994,6 +1996,11 @@
       <button class="admin-panel-card" id="btn-admin-users" type="button">
         <span class="admin-panel-card-icon">👥</span>
         <span class="admin-panel-card-copy"><strong>Користувачі</strong><small>Перегляд облікових записів і ролей</small></span>
+        <span class="admin-panel-card-arrow">›</span>
+      </button>
+      <button class="admin-panel-card" id="btn-admin-moderation" type="button">
+        <span class="admin-panel-card-icon">🛡️</span>
+        <span class="admin-panel-card-copy"><strong>Центр модерації</strong><small>Скарги, порушення, тести та журнал дій</small></span>
         <span class="admin-panel-card-arrow">›</span>
       </button>
       <button class="admin-panel-card" id="btn-admin-personal-library" type="button">
@@ -20990,13 +20997,22 @@
       const button = document.getElementById("btn-open-admin-panel");
       if (!button) return;
       const auth = window.medicalAuthState || {};
-      button.hidden = !(auth.status === "authenticated" && auth.isAdmin === true);
+      const roles = Array.isArray(auth.roles) ? auth.roles : [];
+      const isAdmin = auth.isAdmin === true || roles.includes("admin");
+      const isModerator = isAdmin || roles.includes("moderator");
+      button.hidden = !(auth.status === "authenticated" && isModerator);
+      const title = button.querySelector(".admin-entry-copy strong");
+      const subtitle = button.querySelector(".admin-entry-copy small");
+      if (title) title.textContent = isAdmin ? "Адмін-панель" : "Панель модератора";
+      if (subtitle) subtitle.textContent = isAdmin ? "Керування користувачами та застосунком" : "Модерація користувачів і тестів";
     }
 
     function openAdminPanel() {
       const auth = window.medicalAuthState || {};
-      if (auth.status !== "authenticated" || auth.isAdmin !== true) {
-        showToast("Доступ дозволено лише адміністратору");
+      const roles = Array.isArray(auth.roles) ? auth.roles : [];
+      const canModerate = auth.isAdmin === true || roles.includes("admin") || roles.includes("moderator");
+      if (auth.status !== "authenticated" || !canModerate) {
+        showToast("Потрібен доступ адміністратора або модератора");
         switchScreen("screen-profile");
         return;
       }
@@ -21286,10 +21302,11 @@
         const {data,error}=await supabaseClient.rpc("get_published_test",{p_share_token:token});
         if(error)throw error;
         if(!data||!Array.isArray(data.questions)||!data.questions.length)throw new Error("Тест не знайдено, він не опублікований або доступ заборонений.");
-        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);
+        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);window.medicalCurrentCustomTestId=data.id||null;
         document.getElementById("custom-test-title").textContent=data.title||"Тест викладача";
         document.getElementById("custom-test-description").textContent=data.description||"Вкажи ім’я перед початком. Результат буде передано викладачу.";
         const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
+        document.getElementById("custom-test-report").hidden=!signedIn;
         document.getElementById("custom-test-name-label").textContent=signedIn?"Ім’я учасника (необов’язково)":"Твоє ім’я (обов’язково)";
         document.getElementById("custom-test-name").required=!signedIn;
         document.getElementById("custom-test-name").value=signedIn?(auth.user.user_metadata?.display_name||""):"";
@@ -21525,7 +21542,7 @@
     });
     document.getElementById("btn-admin-shared-library").addEventListener("click", () => { haptic("light"); openLibrary("shared"); });
     document.getElementById("btn-admin-personal-library").addEventListener("click", () => { haptic("light"); openLibrary("personal"); });
-    document.getElementById("btn-admin-users").addEventListener("click", () => { haptic("light"); showToast("Керування користувачами додамо окремим етапом"); });
+    document.getElementById("btn-admin-users").addEventListener("click", () => { haptic("light"); window.medicalOpenAdminUsers?.(); });
     document.getElementById("btn-profile-avatar").addEventListener("click", () => {
       haptic("light");
       showAvatarPicker();
@@ -21869,6 +21886,254 @@ async function loadAdmin(){const box=$("teacher-admin-list");if(!box||!auth().is
 $("teacher-admin-requests")?.addEventListener("click",async e=>{const a=e.target.closest("[data-approve]"),r=e.target.closest("[data-reject]");if(!a&&!r)return;try{await api("teacher-role",{action:"review",request_id:(a||r).dataset[a?"approve":"reject"],decision:a?"approved":"rejected"});toast("Рішення збережено.");await loadAdmin();}catch(err){toast(err.message);}});
 document.addEventListener("click",e=>{if(e.target.closest("#btn-open-admin-panel"))setTimeout(loadAdmin,400);});
 window.addEventListener("medical-auth-ready",()=>{refresh();loadAdmin();});setTimeout(()=>{refresh();loadAdmin();},1500);
+})();
+</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const auth = () => window.medicalAuthState || {};
+  const roles = () => Array.isArray(auth().roles) ? auth().roles : [];
+  const isAdmin = () => auth().isAdmin === true || roles().includes("admin");
+  const canModerate = () => isAdmin() || roles().includes("moderator");
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const toast = (m) => { if (typeof window.showToast === "function") window.showToast(m); else alert(m); };
+  const sb = () => window.medicalSupabase;
+  async function api(body) {
+    if (!sb()) throw new Error("З'єднання із Supabase ще не готове.");
+    const r = await sb().functions.invoke("moderation-admin", { body });
+    if (r.error) throw new Error(r.data && r.data.error || r.error.message);
+    if (r.data && r.data.error) throw new Error(r.data.error);
+    return r.data || {};
+  }
+
+  $("custom-test-report").addEventListener("click", async () => {
+    const button = $("custom-test-report");
+    const testId = window.medicalCurrentCustomTestId;
+    if (!testId) { toast("Не вдалося визначити тест."); return; }
+    const reason = prompt("Причина скарги (наприклад, образливий або небезпечний зміст):") || "";
+    if (reason.trim().length < 3) { toast("Опиши причину скарги щонайменше трьома символами."); return; }
+    const details = prompt("Додаткові подробиці (необов’язково):") || "";
+    button.disabled = true;
+    try {
+      await api({ action: "report", target_type: "test", target_id: testId, reason: reason.trim(), details });
+      toast("Скаргу передано модераторам.");
+      button.textContent = "✓ Скаргу надіслано";
+    } catch (e) { toast(e.message); button.disabled = false; }
+  });
+
+  const root = document.querySelector(".app-shell") || document.body;
+  function createScreen(id, title, subtitle, backId, content) {
+    if ($(id)) return;
+    const section = document.createElement("section");
+    section.id = id;
+    section.className = "screen";
+    section.innerHTML = '<div class="topbar"><button class="icon-back-btn" id="' + backId + '" type="button" aria-label="Назад">‹</button><div class="topbar-center"><div class="topbar-title">' + title + '</div><div class="topbar-subtitle">' + subtitle + '</div></div><div style="width:36px"></div></div>' + content;
+    root.appendChild(section);
+  }
+  createScreen("screen-admin-users", "Користувачі", "Облікові записи та ролі", "btn-admin-users-back",
+    '<div class="teacher-screen"><section class="teacher-section"><input id="admin-users-search" class="teacher-field" type="search" placeholder="Пошук за ім’ям або email"><div class="teacher-field" style="display:flex;gap:8px;flex-wrap:wrap"><select id="admin-users-status" class="teacher-field"><option value="">Усі статуси</option><option value="active">Активні</option><option value="suspended">Заблоковані</option></select><select id="admin-users-role" class="teacher-field"><option value="">Усі ролі</option><option value="student">Студент</option><option value="teacher">Викладач</option><option value="moderator">Модератор</option><option value="admin">Адміністратор</option></select><button id="admin-users-search-btn" class="teacher-primary" type="button">Знайти</button></div><div id="admin-users-list" class="teacher-muted">Завантаження…</div><div style="display:flex;gap:8px;margin-top:12px"><button id="admin-users-prev" class="teacher-secondary" type="button">← Назад</button><button id="admin-users-next" class="teacher-secondary" type="button">Далі →</button></div><div id="admin-users-page" class="teacher-muted"></div></section></div>');
+  createScreen("screen-moderation", "Центр модерації", "Скарги, тести та журнал дій", "btn-moderation-back",
+    '<div class="teacher-screen"><section class="teacher-section"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="teacher-secondary" data-mod-tab="cases" type="button">Скарги</button><button class="teacher-secondary" data-mod-tab="tests" type="button">Тести</button><button class="teacher-secondary" data-mod-tab="audit" type="button">Журнал дій</button></div><div id="moderation-filter-wrap" style="margin-top:12px"><select id="moderation-case-filter" class="teacher-field"><option value="">Усі скарги</option><option value="pending">Нові</option><option value="reviewing">У роботі</option><option value="resolved">Вирішені</option><option value="dismissed">Відхилені</option></select></div><div id="moderation-list" class="teacher-muted" style="margin-top:12px">Оберіть розділ.</div></section></div>');
+  $("btn-admin-users-back").addEventListener("click", () => switchScreen("screen-admin"));
+  $("btn-moderation-back").addEventListener("click", () => switchScreen("screen-admin"));
+
+  function updatePanelAccess() {
+    const admin = isAdmin();
+    const mod = canModerate();
+    const users = $("btn-admin-users");
+    const moderation = $("btn-admin-moderation");
+    const shared = $("btn-admin-shared-library");
+    const personal = $("btn-admin-personal-library");
+    const requests = $("teacher-admin-requests");
+    if (users) users.hidden = !admin;
+    if (moderation) moderation.hidden = !mod;
+    if (shared) shared.hidden = !admin;
+    if (personal) personal.hidden = !admin;
+    if (requests) requests.hidden = !admin;
+    const intro = document.querySelector("#screen-admin .admin-panel-intro");
+    if (intro) intro.textContent = admin
+      ? "Адміністрування користувачів, ролей, матеріалів і модерації. Усі критичні дії перевіряються сервером."
+      : "Інструменти модерації скарг, тестів і порушень. Керування ролями доступне лише адміністраторам.";
+  }
+  window.addEventListener("medical-auth-ready", updatePanelAccess);
+  window.addEventListener("medical-auth-state-updated", updatePanelAccess);
+  setTimeout(updatePanelAccess, 1000);
+
+  let userPage = 1;
+  let userHasMore = false;
+  async function loadUsers() {
+    const box = $("admin-users-list");
+    box.textContent = "Завантаження користувачів…";
+    try {
+      const data = await api({
+        action: "list_users", page: userPage, per_page: 50,
+        search: $("admin-users-search").value.trim(),
+        status: $("admin-users-status").value, role: $("admin-users-role").value
+      });
+      userHasMore = !!data.has_more;
+      const list = data.users || [];
+      if (!list.length) { box.textContent = "Користувачів за цими умовами не знайдено."; }
+      else {
+        box.innerHTML = "";
+        list.forEach(user => {
+          const self = user.id === auth().user?.id;
+          const roleNames = {student:"Студент",teacher:"Викладач",moderator:"Модератор",admin:"Адміністратор"};
+          const row = document.createElement("div");
+          row.className = "teacher-result";
+          row.innerHTML = '<b>' + esc(user.display_name || "Без імені") + '</b><p>' + esc(user.email || "Email відсутній") + '</p><p>Статус: <b>' + esc(user.status) + '</b></p><p>Ролі: ' + esc((user.roles || []).map(r => roleNames[r] || r).join(", ") || "Без ролі") + '</p><p class="teacher-muted">Створено: ' + esc(user.created_at ? new Date(user.created_at).toLocaleString("uk-UA") : "—") + ' · Останній вхід: ' + esc(user.last_sign_in_at ? new Date(user.last_sign_in_at).toLocaleString("uk-UA") : "ще не входив") + '</p><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select class="teacher-field" data-user-role="' + esc(user.id) + '"><option value="teacher">Викладач</option><option value="moderator">Модератор</option><option value="admin">Адміністратор</option></select><button class="teacher-secondary" data-role-add="' + esc(user.id) + '"' + (self ? " disabled" : "") + '>Додати роль</button><button class="teacher-secondary" data-role-remove="' + esc(user.id) + '"' + (self ? " disabled" : "") + '>Зняти роль</button><select class="teacher-field" data-user-status="' + esc(user.id) + '"><option value="active"' + (user.status === "active" ? " selected" : "") + '>Активний</option><option value="suspended"' + (user.status === "suspended" ? " selected" : "") + '>Заблокований</option></select><button class="teacher-primary" data-status-save="' + esc(user.id) + '"' + (self ? " disabled" : "") + '>Зберегти статус</button></div>';
+          box.appendChild(row);
+        });
+      }
+      $("admin-users-page").textContent = "Сторінка " + userPage + (userHasMore ? " · є наступна" : " · остання сторінка");
+      $("admin-users-prev").disabled = userPage <= 1;
+      $("admin-users-next").disabled = !userHasMore;
+    } catch (e) { box.textContent = "Помилка: " + e.message; }
+  }
+  window.medicalOpenAdminUsers = () => {
+    if (!isAdmin()) { toast("Керування користувачами доступне лише адміністратору."); return; }
+    userPage = 1;
+    switchScreen("screen-admin-users");
+    loadUsers();
+  };
+  $("admin-users-search-btn").addEventListener("click", () => { userPage = 1; loadUsers(); });
+  $("admin-users-search").addEventListener("keydown", e => { if (e.key === "Enter") { userPage = 1; loadUsers(); } });
+  $("admin-users-prev").addEventListener("click", () => { if (userPage > 1) { userPage--; loadUsers(); } });
+  $("admin-users-next").addEventListener("click", () => { if (userHasMore) { userPage++; loadUsers(); } });
+  $("admin-users-list").addEventListener("click", async e => {
+    const add = e.target.closest("[data-role-add]");
+    const remove = e.target.closest("[data-role-remove]");
+    const save = e.target.closest("[data-status-save]");
+    try {
+      if (add || remove) {
+        const id = (add || remove).dataset[add ? "roleAdd" : "roleRemove"];
+        const role = document.querySelector('[data-user-role="' + id + '"]').value;
+        await api({ action: "set_role", user_id: id, role, enabled: !!add });
+        toast(add ? "Роль призначено." : "Роль знято.");
+        await loadUsers();
+      } else if (save) {
+        const id = save.dataset.statusSave;
+        const status = document.querySelector('[data-user-status="' + id + '"]').value;
+        const reason = prompt(status === "suspended" ? "Причина блокування (необов’язково):" : "Причина відновлення (необов’язково):") || "";
+        await api({ action: "set_status", user_id: id, status, reason });
+        toast(status === "suspended" ? "Обліковий запис заблоковано." : "Обліковий запис розблоковано.");
+        await loadUsers();
+      }
+    } catch (err) { toast(err.message); }
+  });
+
+  let moderationTab = "cases";
+  async function loadCases() {
+    const box = $("moderation-list");
+    box.textContent = "Завантаження скарг…";
+    try {
+      const data = await api({ action: "list_cases", status: $("moderation-case-filter").value });
+      const list = data.cases || [];
+      if (!list.length) { box.textContent = "Скарг поки немає."; return; }
+      box.innerHTML = "";
+      list.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "teacher-result";
+        const statusNames = {pending:"Нова",reviewing:"У роботі",resolved:"Вирішена",dismissed:"Відхилена"};
+        row.innerHTML = '<b>' + esc(item.target_type === "user" ? "Користувач" : "Тест") + ': ' + esc(item.target_name) + '</b><p>Причина: ' + esc(item.reason) + '</p><p>' + esc(item.details || "Без додаткових деталей") + '</p><p>Автор скарги: ' + esc(item.reporter_name) + ' · ' + esc(new Date(item.created_at).toLocaleString("uk-UA")) + '</p><p>Статус: ' + esc(statusNames[item.status] || item.status) + '</p><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          (item.status === "pending" ? '<button class="teacher-secondary" data-case-status="reviewing" data-case-id="' + esc(item.id) + '">Взяти в роботу</button>' : '') +
+          (item.status !== "resolved" ? '<button class="teacher-primary" data-case-status="resolved" data-case-id="' + esc(item.id) + '">Вирішити</button>' : '') +
+          (item.status !== "dismissed" ? '<button class="teacher-secondary" data-case-status="dismissed" data-case-id="' + esc(item.id) + '">Відхилити</button>' : '') +
+          (item.target_type === "user" && item.status !== "resolved" ? '<button class="teacher-danger" data-case-suspend="' + esc(item.target_id) + '">Заблокувати користувача</button>' : '') +
+          (item.target_type === "test" && item.status !== "resolved" ? '<button class="teacher-danger" data-case-hide="' + esc(item.target_id) + '">Приховати тест</button>' : '') +
+          '</div>';
+        box.appendChild(row);
+      });
+    } catch (e) { box.textContent = "Помилка: " + e.message; }
+  }
+  async function loadModerationTests() {
+    const box = $("moderation-list");
+    box.textContent = "Завантаження тестів…";
+    try {
+      const data = await api({ action: "list_tests" });
+      const list = data.tests || [];
+      if (!list.length) { box.textContent = "Тестів викладачів поки немає."; return; }
+      box.innerHTML = "";
+      list.forEach(test => {
+        const row = document.createElement("div");
+        row.className = "teacher-result";
+        row.innerHTML = '<b>' + esc(test.title) + '</b><p>Автор: ' + esc(test.owner_name) + '</p><p>Статус: ' + esc(test.moderation_status) + ' · ' + (test.is_published ? "Опублікований" : "Не опублікований") + '</p><p>' + esc(test.description || "") + '</p><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="teacher-danger" data-test-moderate="hidden" data-test-id="' + esc(test.id) + '">Приховати</button><button class="teacher-danger" data-test-moderate="removed" data-test-id="' + esc(test.id) + '">Позначити порушення</button><button class="teacher-secondary" data-test-moderate="active" data-test-id="' + esc(test.id) + '">Зняти обмеження</button></div>';
+        box.appendChild(row);
+      });
+    } catch (e) { box.textContent = "Помилка: " + e.message; }
+  }
+  async function loadAudit() {
+    const box = $("moderation-list");
+    box.textContent = "Завантаження журналу…";
+    try {
+      const data = await api({ action: "list_audit" });
+      const events = data.events || [];
+      if (!events.length) { box.textContent = "Записів у журналі поки немає."; return; }
+      box.innerHTML = "";
+      events.forEach(event => {
+        const row = document.createElement("div");
+        row.className = "teacher-result";
+        row.innerHTML = '<b>' + esc(event.action) + '</b><p>' + esc(new Date(event.created_at).toLocaleString("uk-UA")) + '</p><p>Виконавець: ' + esc(event.actor_id || "—") + '</p><p>Користувач: ' + esc(event.target_user_id || "—") + ' · Тест: ' + esc(event.target_test_id || "—") + '</p><p>' + esc(JSON.stringify(event.details || {})) + '</p>';
+        box.appendChild(row);
+      });
+    } catch (e) { box.textContent = "Помилка: " + e.message; }
+  }
+  async function loadModerationTab() {
+    $("moderation-filter-wrap").hidden = moderationTab !== "cases";
+    if (moderationTab === "cases") await loadCases();
+    else if (moderationTab === "tests") await loadModerationTests();
+    else await loadAudit();
+  }
+  window.medicalOpenModeration = () => {
+    if (!canModerate()) { toast("Немає прав модератора."); return; }
+    moderationTab = "cases";
+    document.querySelectorAll("[data-mod-tab]").forEach(b => b.classList.toggle("active", b.dataset.modTab === moderationTab));
+    $("moderation-case-filter").value = "";
+    switchScreen("screen-moderation");
+    loadModerationTab();
+  };
+  $("btn-admin-moderation").addEventListener("click", window.medicalOpenModeration);
+  document.querySelector("#screen-moderation").addEventListener("click", async e => {
+    const tab = e.target.closest("[data-mod-tab]");
+    const caseStatus = e.target.closest("[data-case-status]");
+    const suspend = e.target.closest("[data-case-suspend]");
+    const hide = e.target.closest("[data-case-hide]");
+    const moderateTest = e.target.closest("[data-test-moderate]");
+    if (tab) {
+      moderationTab = tab.dataset.modTab;
+      document.querySelectorAll("[data-mod-tab]").forEach(b => b.classList.toggle("active", b === tab));
+      await loadModerationTab();
+      return;
+    }
+    try {
+      if (caseStatus) {
+        const note = prompt("Коментар до рішення (необов’язково):") || "";
+        await api({ action: "update_case", case_id: caseStatus.dataset.caseId, status: caseStatus.dataset.caseStatus, resolution_note: note });
+        toast("Статус скарги оновлено.");
+        await loadCases();
+      } else if (suspend) {
+        const reason = prompt("Причина блокування користувача:") || "";
+        await api({ action: "set_status", user_id: suspend.dataset.caseSuspend, status: "suspended", reason });
+        toast("Користувача заблоковано.");
+        await loadCases();
+      } else if (hide) {
+        const reason = prompt("Причина приховування тесту:") || "";
+        await api({ action: "moderate_test", test_id: hide.dataset.caseHide, status: "hidden", reason });
+        toast("Тест приховано.");
+        await loadCases();
+      } else if (moderateTest) {
+        const status = moderateTest.dataset.testModerate;
+        const reason = prompt("Причина модераторського рішення (необов’язково):") || "";
+        await api({ action: "moderate_test", test_id: moderateTest.dataset.testId, status, reason });
+        toast("Статус тесту оновлено.");
+        await loadModerationTests();
+      }
+    } catch (err) { toast(err.message); }
+  });
+  $("moderation-case-filter").addEventListener("change", () => { if (moderationTab === "cases") loadCases(); });
+  document.addEventListener("click", e => {
+    if (e.target.closest("#btn-open-admin-panel")) setTimeout(updatePanelAccess, 100);
+  });
 })();
 </script>
 </body>
