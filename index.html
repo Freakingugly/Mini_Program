@@ -21897,7 +21897,12 @@ if(!screen.isConnected)(document.querySelector(".app-shell")||document.body).app
 let qid=0;
 function addQuestion(){if(qid>=100)return;const n=qid++,el=document.createElement("div");el.className="teacher-question";el.dataset.q=n;let html='<strong>Запитання '+(n+1)+'</strong><input class="teacher-field tq-prompt" maxlength="2000" placeholder="Текст запитання"><div class="teacher-muted">Позначте правильну відповідь</div>';for(let i=0;i<4;i++)html+='<label><input type="radio" name="correct-'+n+'" value="'+i+'" '+(i===0?"checked":"")+'> Правильний варіант '+(i+1)+'</label><input type="text" class="tq-option" maxlength="500" placeholder="Варіант '+(i+1)+'">';html+='<button class="teacher-danger tq-remove" type="button">Видалити</button>';el.innerHTML=html;$("teacher-question-list").appendChild(el);}
 function collect(){return Array.from(document.querySelectorAll("#teacher-question-list .teacher-question")).map(el=>({prompt:el.querySelector(".tq-prompt").value.trim(),options:Array.from(el.querySelectorAll(".tq-option")).map(x=>x.value.trim()),correct_index:Number((el.querySelector("input[type=radio]:checked")||{}).value||0)}));}
-async function loadTests(){const d=await api("teacher-tests",{action:"list"}),box=$("teacher-tests-list");box.innerHTML="";if(!d.tests||!d.tests.length){box.textContent="Поки що тестів немає.";return;}d.tests.forEach(t=>{const row=document.createElement("div");row.className="teacher-test-row";const archived=String(t.title||"").startsWith("[Скинуто] ");row.innerHTML='<strong>'+esc(t.title)+'</strong><div class="teacher-muted">'+(archived?"Скинутий • статистика збережена":(t.is_published?"Опублікований":"Чернетка"))+'</div>'+(archived?"":'<button class="teacher-secondary" data-pub="'+esc(t.id)+'" data-value="'+(!t.is_published)+'">'+(t.is_published?"Зняти з публікації":"Опублікувати")+'</button><button class="teacher-secondary" data-copy="'+esc(t.share_token)+'">Копіювати посилання</button>')+'<button class="teacher-secondary" data-res="'+esc(t.id)+'">Результати</button><div id="res-'+esc(t.id)+'"></div>';box.appendChild(row);});}
+let teacherTestsLoadPromise=null;
+async function loadTests(){
+ if(teacherTestsLoadPromise)return teacherTestsLoadPromise;
+ teacherTestsLoadPromise=(async()=>{const d=await api("teacher-tests",{action:"list"}),box=$("teacher-tests-list");box.innerHTML="";if(!d.tests||!d.tests.length){box.textContent="Поки що тестів немає.";return;}d.tests.forEach(t=>{const row=document.createElement("div");row.className="teacher-test-row";const archived=String(t.title||"").startsWith("[Скинуто] ");row.innerHTML='<strong>'+esc(t.title)+'</strong><div class="teacher-muted">'+(archived?"Скинутий • статистика збережена":(t.is_published?"Опублікований":"Чернетка"))+'</div>'+(archived?"":'<button class="teacher-secondary" data-pub="'+esc(t.id)+'" data-value="'+(!t.is_published)+'">'+(t.is_published?"Зняти з публікації":"Опублікувати")+'</button><button class="teacher-secondary" data-copy="'+esc(t.share_token)+'">Копіювати посилання</button>')+'<button class="teacher-secondary" data-res="'+esc(t.id)+'">Результати</button><div id="res-'+esc(t.id)+'"></div>';box.appendChild(row);});})();
+ try{return await teacherTestsLoadPromise;}finally{teacherTestsLoadPromise=null;}
+}
 async function refresh(){
  const a=auth(),roles=Array.isArray(a.roles)?a.roles:[];
  let teacherMode=false;try{teacherMode=localStorage.getItem("medical_teacher_mode_v1")==="1"}catch(_){}
@@ -21908,14 +21913,12 @@ async function refresh(){
  if(!authenticated)return;
  $("teacher-apply-section").hidden=approvedTeacher;
  $("teacher-dashboard").hidden=!approvedTeacher;
- if(approvedTeacher){try{await loadTests();}catch(e){console.error("Не вдалося завантажити тести викладача:",e);}}
 }
-function openTeacherScreen(){if(!activateAppScreen("screen-teacher")){toast("Не вдалося знайти екран викладача. Перейдіть на головну сторінку.");activateAppScreen("screen-home");return;}refresh();}
+function openTeacherScreen(){if(!activateAppScreen("screen-teacher")){toast("Не вдалося знайти екран викладача. Перейдіть на головну сторінку.");activateAppScreen("screen-home");return;}refresh().then(()=>{const a=auth(),roles=Array.isArray(a.roles)?a.roles:[];if(a.status==="authenticated"&&(a.isAdmin||roles.includes("admin")||roles.includes("teacher"))){loadTests().catch(e=>console.error("Не вдалося завантажити тести викладача:",e));}});}
 window.medicalOpenTeacherScreen=openTeacherScreen;
 window.addEventListener("medical-auth-ready",refresh);
 window.addEventListener("medical-auth-state-updated",refresh);
 if(auth().status==="authenticated"||auth().status!=="initializing")refresh();
-let authChecks=0;const authWatch=setInterval(()=>{updateAccountType();refresh();authChecks++;if(auth().status!=="initializing"||authChecks>=24)clearInterval(authWatch);},250);
 teacherNav?.addEventListener("click",()=>{if(auth().status!=="authenticated"){toast("Спочатку увійдіть через Telegram.");return;}openTeacherScreen();});
 
 $("teacher-back").addEventListener("click",()=>switchScreen("screen-profile"));
@@ -21927,7 +21930,6 @@ $("teacher-tests-list").addEventListener("click",async e=>{const p=e.target.clos
 async function loadAdmin(){const box=$("teacher-admin-list");if(!box||!auth().isAdmin)return;try{const d=await api("teacher-role",{action:"list_pending"});box.innerHTML="";if(!d.requests||!d.requests.length){box.textContent="Немає заявок на розгляд.";return;}d.requests.forEach(x=>{const el=document.createElement("div");el.className="teacher-result";el.innerHTML='<b>'+esc(x.display_name)+'</b><p>'+esc(x.message||"Без коментаря")+'</p><button class="teacher-primary" data-approve="'+esc(x.id)+'">Схвалити</button><button class="teacher-danger" data-reject="'+esc(x.id)+'">Відхилити</button>';box.appendChild(el);});}catch(e){box.textContent="Помилка: "+e.message;}}
 $("teacher-admin-requests")?.addEventListener("click",async e=>{const a=e.target.closest("[data-approve]"),r=e.target.closest("[data-reject]");if(!a&&!r)return;try{await api("teacher-role",{action:"review",request_id:(a||r).dataset[a?"approve":"reject"],decision:a?"approved":"rejected"});toast("Рішення збережено.");await loadAdmin();}catch(err){toast(err.message);}});
 document.addEventListener("click",e=>{if(e.target.closest("#btn-open-admin-panel"))setTimeout(loadAdmin,400);});
-window.addEventListener("medical-auth-ready",refresh);setTimeout(refresh,1500);
 })();
 </script>
 <script>
