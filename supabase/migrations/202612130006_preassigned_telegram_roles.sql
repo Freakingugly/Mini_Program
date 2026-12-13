@@ -64,7 +64,8 @@ begin
 
   select phone_e164 into v_phone
   from public.telegram_phone_verifications
-  where telegram_id = p_telegram_id;
+  where telegram_id = p_telegram_id
+    and verified_at > now() - interval '10 minutes';
 
   if v_phone is null then
     return jsonb_build_object('claimed', false, 'reason', 'phone_not_verified');
