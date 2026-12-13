@@ -93,8 +93,8 @@ if (html.includes("SUPABASE_SERVICE_ROLE_KEY") || html.includes("TELEGRAM_BOT_TO
 } else pass("No server-only secret names are exposed in index.html.");
 
 // Keep the profile statistics heading readable with every active theme palette.
-const profileHeadingRule = html.match(/\.profile-hero h2\\s*\\{([^}]+)\\}/);
-if (!profileHeadingRule || !/color\\s*:\\s*var\\(--theme-text\\)/.test(profileHeadingRule[1])) {
+const profileHeadingRule = html.match(/\.profile-hero h2\s*\{([^}]+)\}/);
+if (!profileHeadingRule || !/color\s*:\s*var\(--theme-text\)/.test(profileHeadingRule[1])) {
   fail("The profile statistics heading must use the active theme text color.");
 } else pass("The profile statistics heading follows the active theme text color.");
 
