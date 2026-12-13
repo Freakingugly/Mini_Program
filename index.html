@@ -1868,6 +1868,7 @@
       <div class="profile-hero">
         <button class="profile-avatar" id="btn-profile-avatar" type="button" aria-label="Змінити фото профілю" title="Натисніть, щоб змінити фото"><span>👩🏻‍⚕️</span></button>
         <div class="profile-meta">
+          <div class="profile-account-type-row">Тип акаунта: <b id="profile-account-type">Визначаємо…</b></div>
           <div>Дата першого входу: <b id="profile-first-date">—</b></div>
           <div>Час проходження тестів: <b id="profile-total-time">00:00</b></div>
           <div>Кількість спроб: <b id="profile-total-attempts">0</b></div>
@@ -21532,7 +21533,19 @@ async function api(fn,body){if(!sb())throw Error("З'єднання із Supabas
 const nav=$("btn-nav-teacher")?.closest(".home-bottom-nav");
 const teacherNav=$("btn-nav-teacher");
 function setTeacherNav(visible){if(teacherNav)teacherNav.hidden=!visible;if(nav)nav.classList.toggle("has-teacher",!!visible);}
-setTeacherNav(false);
+function updateAccountType(){
+ const el=$("profile-account-type");if(!el)return;
+ const a=auth(),roles=Array.isArray(a.roles)?a.roles:[];
+ let label="Гість";
+ if(a.status==="initializing")label="Перевіряємо…";
+ else if(a.status==="authenticated"){
+  if(a.isAdmin||roles.includes("admin")||roles.includes("moderator"))label="Модератор";
+  else if(roles.includes("teacher"))label="Викладач";
+  else label="Студент";
+ }
+ el.textContent=label;
+}
+updateAccountType();
 const admin=$("screen-admin");
 if(admin){const sec=document.createElement("section");sec.className="teacher-section";sec.id="teacher-admin-requests";sec.innerHTML='<h3>🎓 Заявки на роль викладача</h3><div id="teacher-admin-list" class="teacher-muted">Завантаження…</div>';const intro=admin.querySelector(".admin-panel-intro");if(intro)intro.insertAdjacentElement("afterend",sec);else admin.appendChild(sec);}
 const screen=document.createElement("section");screen.id="screen-teacher";screen.className="screen";
@@ -21542,7 +21555,17 @@ let qid=0;
 function addQuestion(){if(qid>=100)return;const n=qid++,el=document.createElement("div");el.className="teacher-question";el.dataset.q=n;let html='<strong>Запитання '+(n+1)+'</strong><input class="teacher-field tq-prompt" maxlength="2000" placeholder="Текст запитання"><div class="teacher-muted">Позначте правильну відповідь</div>';for(let i=0;i<4;i++)html+='<label><input type="radio" name="correct-'+n+'" value="'+i+'" '+(i===0?"checked":"")+'> Правильний варіант '+(i+1)+'</label><input type="text" class="tq-option" maxlength="500" placeholder="Варіант '+(i+1)+'">';html+='<button class="teacher-danger tq-remove" type="button">Видалити</button>';el.innerHTML=html;$("teacher-question-list").appendChild(el);}
 function collect(){return Array.from(document.querySelectorAll("#teacher-question-list .teacher-question")).map(el=>({prompt:el.querySelector(".tq-prompt").value.trim(),options:Array.from(el.querySelectorAll(".tq-option")).map(x=>x.value.trim()),correct_index:Number((el.querySelector("input[type=radio]:checked")||{}).value||0)}));}
 async function loadTests(){const d=await api("teacher-tests",{action:"list"}),box=$("teacher-tests-list");box.innerHTML="";if(!d.tests||!d.tests.length){box.textContent="Поки що тестів немає.";return;}d.tests.forEach(t=>{const row=document.createElement("div");row.className="teacher-test-row";row.innerHTML='<strong>'+esc(t.title)+'</strong><div class="teacher-muted">'+(t.is_published?"Опублікований":"Чернетка")+'</div><button class="teacher-secondary" data-pub="'+esc(t.id)+'" data-value="'+(!t.is_published)+'">'+(t.is_published?"Зняти з публікації":"Опублікувати")+'</button><button class="teacher-secondary" data-res="'+esc(t.id)+'">Результати</button><button class="teacher-secondary" data-copy="'+esc(t.share_token)+'">Копіювати посилання</button><div id="res-'+esc(t.id)+'"></div>';box.appendChild(row);});}
-async function refresh(){if(auth().status!=="authenticated"){setTeacherNav(false);return;}try{const d=await api("teacher-role",{action:"my_status"}),teacher=!!(d.is_teacher||(auth().roles&&auth().roles.includes("admin")));setTeacherNav(teacher);$("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;if(teacher){await loadTests();}}catch(e){setTeacherNav(false);$("teacher-apply-status").textContent=e.message;}}
+async function refresh(){
+ const a=auth(),roles=Array.isArray(a.roles)?a.roles:[];
+ const teacher= a.status==="authenticated"&&(a.isAdmin||roles.includes("admin")||roles.includes("moderator")||roles.includes("teacher"));
+ setTeacherNav(teacher);
+ updateAccountType();
+ if(a.status!=="authenticated")return;
+ $("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;
+ if(teacher){try{await loadTests();}catch(e){console.error("Не вдалося завантажити тести викладача:",e);}}
+}
+window.addEventListener("medical-auth-ready",refresh);
+if(auth().status==="authenticated")refresh();
 teacherNav?.addEventListener("click",()=>{if(auth().status!=="authenticated"){toast("Увійдіть через Telegram.");return;}switchScreen("screen-teacher");refresh();});
 window.addEventListener("medical-teacher-login-requested",()=>{refresh();});
 $("teacher-back").addEventListener("click",()=>switchScreen("screen-profile"));
