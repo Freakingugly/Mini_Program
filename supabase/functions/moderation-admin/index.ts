@@ -302,10 +302,19 @@ Deno.serve(async (req: Request) => {
 
   if (action === "list_audit") {
     const denied = staffRequired(); if (denied) return denied;
-    const { data, error } = await db.from("moderation_audit").select("*")
-      .order("created_at", { ascending: false }).limit(100);
-    if (error) return reply(500, { error: "Could not load audit log" });
-    return reply(200, { events: data || [] });
+    const [{ data: events, error: eventsError }, { data: roleEvents, error: roleEventsError }] = await Promise.all([
+      db.from("moderation_audit").select("*").order("created_at", { ascending: false }).limit(100),
+      db.from("preassigned_role_audit").select("*").order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (eventsError || roleEventsError) return reply(500, { error: "Could not load audit log" });
+    const combined = [
+      ...(events || []),
+      ...(roleEvents || []).map((event: any) => ({
+        ...event, actor_id: event.actor_id, action: event.action,
+        details: { ...(event.details || {}), assignment_id: event.assignment_id, target_user_id: event.target_user_id },
+      })),
+    ].sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 100);
+    return reply(200, { events: combined });
   }
 
   return reply(400, { error: "Unknown action" });
