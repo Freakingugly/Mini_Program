@@ -1502,7 +1502,34 @@
     html:not([data-app-theme="light"]) .library-empty { color:var(--theme-text); }
     html:not([data-app-theme="light"]) .library-field { color:var(--theme-text); }
 
-    </style>
+  
+    /* ==================== ЕКРАН ПЕРШОГО ВХОДУ ==================== */
+    .registration-screen{justify-content:flex-start;gap:0;padding-top:calc(30px + var(--tg-safe-top));padding-bottom:calc(24px + var(--tg-safe-bottom));background:radial-gradient(ellipse at 90% 8%,rgba(255,145,160,.16),transparent 34%),radial-gradient(ellipse at 4% 68%,rgba(255,188,155,.18),transparent 30%)}
+    .registration-brand{display:flex;align-items:center;gap:12px;margin:0 0 30px 4px}
+    .registration-brand-mark{width:46px;height:46px;display:grid;place-items:center;border-radius:15px;color:#fff;font-size:25px;font-weight:800;background:linear-gradient(135deg,#f34d7d,#ff9a68);box-shadow:0 8px 20px rgba(243,77,125,.22)}
+    .registration-brand strong{display:block;color:var(--theme-text);font-size:18px;font-weight:850;letter-spacing:-.5px}
+    .registration-brand small{display:block;color:var(--theme-muted);font-size:11px;margin-top:3px}
+    .registration-intro{text-align:center}.registration-eyebrow{color:#e6537d;font-size:9px;font-weight:850;letter-spacing:1.4px}
+    .registration-intro h1{margin:12px 0 10px;color:var(--theme-text);font-size:30px;line-height:1.12;font-weight:850;letter-spacing:-1px}
+    .registration-intro p{max-width:440px;margin:0 auto;color:var(--theme-muted);font-size:13px;line-height:1.55}
+    .registration-visual{position:relative;height:150px;display:grid;place-items:center;margin:8px 0}
+    .registration-orbit{position:absolute;width:132px;height:132px;border-radius:50%;background:linear-gradient(145deg,rgba(255,120,150,.22),rgba(255,190,160,.3));box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
+    .registration-person{position:relative;width:104px;height:104px;display:grid;place-items:center;border-radius:50%;background:var(--theme-surface-strong);font-size:62px;box-shadow:0 12px 28px rgba(80,55,70,.12)}
+    .registration-telegram{position:absolute;left:calc(50% + 32px);top:88px;width:40px;height:40px;display:grid;place-items:center;border:3px solid var(--theme-surface);border-radius:50%;color:#fff;background:#2aabee;font-size:19px;transform:rotate(-25deg)}
+    .registration-plus{position:absolute;color:rgba(244,105,130,.45);font-size:24px}.registration-plus-one{left:10%;top:25px}.registration-plus-two{right:9%;bottom:12px}
+    .registration-account-card{display:flex;align-items:center;gap:14px;padding:15px;border:1px solid rgba(243,110,139,.18);border-radius:20px;background:var(--theme-surface-strong);box-shadow:0 8px 24px rgba(60,40,50,.055)}
+    .registration-account-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:14px;color:#e6537d;background:rgba(243,110,139,.12);font-size:24px}
+    .registration-account-card small,.registration-account-card strong,.registration-account-card em{display:block}.registration-account-card small{color:var(--theme-muted);font-size:11px}
+    .registration-account-card strong{margin-top:3px;color:var(--theme-text);font-size:16px}.registration-account-card em{margin-top:3px;color:var(--theme-muted);font-size:10px;font-style:normal}
+    .registration-benefits{display:grid;gap:11px;margin:19px 4px 20px}.registration-benefits div{display:flex;align-items:center;gap:13px;color:var(--theme-text);font-size:13px;font-weight:600}
+    .registration-benefits span{width:35px;height:35px;flex:0 0 35px;display:grid;place-items:center;border-radius:50%;color:#e6537d;background:rgba(243,110,139,.13);font-size:19px}
+    .registration-cta{width:100%;min-height:57px;display:flex;align-items:center;justify-content:center;gap:12px;border:0;border-radius:18px;color:#fff;background:linear-gradient(105deg,#f04479,#ff8c6c);box-shadow:0 10px 24px rgba(240,68,121,.24);font:750 15px inherit;font-family:inherit;cursor:pointer}
+    .registration-cta:disabled{opacity:.65;cursor:wait}.registration-cta:active:not(:disabled){transform:scale(.985)}
+    .registration-auth-status{margin-top:12px;text-align:center;color:var(--theme-muted);font-size:12px;font-weight:600}
+    .registration-footnote{max-width:430px;margin:12px auto 0;text-align:center;color:var(--theme-muted);font-size:10px;line-height:1.5}
+    @media(max-height:760px){.registration-brand{margin-bottom:18px}.registration-visual{height:120px;margin:3px 0}.registration-orbit{width:108px;height:108px}.registration-person{width:86px;height:86px;font-size:50px}.registration-telegram{top:71px}.registration-benefits{gap:7px;margin:13px 4px}.registration-benefits span{width:31px;height:31px;flex-basis:31px}}
+
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -1549,8 +1576,21 @@
       </svg>
     </div>
 
+    <!-- ==================== ЕКРАН ПЕРШОГО ВХОДУ ==================== -->
+    <section id="screen-registration" class="screen registration-screen active">
+      <div class="registration-brand"><span class="registration-brand-mark">✚</span><div><strong>Медичні тести</strong><small>Твій навчальний простір</small></div></div>
+      <div class="registration-intro"><span class="registration-eyebrow">ТВОЄ НАВЧАННЯ ПОЧИНАЄТЬСЯ ТУТ</span><h1>Раді тебе бачити!</h1><p>Увійди через Telegram, щоб зберігати результати, користуватися бібліотекою та бачити свій навчальний прогрес.</p></div>
+      <div class="registration-visual" aria-hidden="true"><div class="registration-orbit"></div><div class="registration-person">👩🏻‍⚕️</div><span class="registration-telegram">➤</span><span class="registration-plus registration-plus-one">✚</span><span class="registration-plus registration-plus-two">✚</span></div>
+      <div class="registration-account-card"><span class="registration-account-icon">◉</span><div><small>Твій профіль</small><strong id="registration-user-name">Профіль Telegram</strong><em id="registration-user-handle">Підтягнемо автоматично після входу</em></div></div>
+      <div class="registration-benefits"><div><span>▥</span><p>Збереження результатів тестів</p></div><div><span>▤</span><p>Особиста та спільна бібліотека</p></div><div><span>✦</span><p>Навчальний прогрес і досягнення</p></div></div>
+      <button id="btn-registration-continue" class="registration-cta" type="button">➤ <span>Продовжити через Telegram</span></button>
+      <div id="registration-auth-status" class="registration-auth-status" aria-live="polite">Без пароля та зайвих анкет</div>
+      <p class="registration-footnote">Твій Telegram-акаунт використовується для безпечного входу. Пароль створюється автоматично — вводити його не потрібно.</p>
+    </section>
+
     <!-- ==================== ЕКРАН 1: ГОЛОВНЕ МЕНЮ ==================== -->
-    <section id="screen-home" class="screen home-screen active">
+    
+    <section id="screen-home" class="screen home-screen">
       <header class="home-header">
         <div class="home-brand">
           <span class="home-brand-mark">✚</span>
@@ -19818,8 +19858,34 @@
     window.addEventListener("medical-auth-ready", updateAdminEntry);
     // Зберігаємо Promise авторизації, щоб дії з головного екрана могли дочекатися її завершення.
     const telegramAuthPromise = initializeTelegramAuth();
-    telegramAuthPromise.finally(updateAdminEntry);
+    telegramAuthPromise.finally(() => { updateAdminEntry(); updateRegistrationScreen(); });
 
+
+    const REGISTRATION_COMPLETE_KEY = "medical_registration_completed_v1";
+    function updateRegistrationScreen() {
+      const auth=window.medicalAuthState||{}, nameEl=document.getElementById("registration-user-name"), handleEl=document.getElementById("registration-user-handle"), statusEl=document.getElementById("registration-auth-status"), button=document.getElementById("btn-registration-continue");
+      if(!nameEl||!handleEl||!statusEl||!button)return;
+      if(auth.status==="authenticated"){
+        const meta=auth.user?.user_metadata||{};
+        nameEl.textContent=meta.display_name||[meta.first_name,meta.last_name].filter(Boolean).join(" ")||"Твій Telegram-профіль";
+        handleEl.textContent=meta.telegram_username?"@"+meta.telegram_username:"Акаунт Telegram підтверджено";
+        statusEl.textContent="✓ Telegram успішно підключено";button.disabled=false;
+      }else if(auth.status==="initializing"){
+        nameEl.textContent="Підключаємо Telegram…";handleEl.textContent="Зачекай кілька секунд";statusEl.textContent="Перевіряємо захищене з'єднання";button.disabled=true;
+      }else{
+        nameEl.textContent="Профіль Telegram";handleEl.textContent="Відкрий застосунок через Telegram";statusEl.textContent="Для реєстрації відкрий Mini App у Telegram";button.disabled=true;
+      }
+    }
+    async function completeRegistration(){
+      const button=document.getElementById("btn-registration-continue"),status=document.getElementById("registration-auth-status");
+      button.disabled=true;status.textContent="Перевіряємо вхід…";
+      if(window.medicalAuthState?.status==="initializing")await telegramAuthPromise;
+      if(window.medicalAuthState?.status!=="authenticated"){
+        status.textContent="Не вдалося підтвердити Telegram. Закрий і знову відкрий Mini App у боті.";button.disabled=true;return;
+      }
+      try{localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1")}catch(_){}
+      haptic("success");showToast("Реєстрація успішна! Вітаємо в застосунку.");switchScreen("screen-home");updateRegistrationScreen();
+    }
 
     function switchScreen(screenId) {
       document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
@@ -20902,6 +20968,7 @@
     }
 
     /* Прив'язка всіх кнопок навігації */
+    document.getElementById("btn-registration-continue").addEventListener("click", completeRegistration);
     document.getElementById("btn-open-library").addEventListener("click", () => {
       haptic("light"); openLibrary("shared");
     });
@@ -21093,6 +21160,9 @@
 
     /* Відновлюємо фото профілю, збережене на цьому пристрої */
     loadAvatar();
+
+    try { if(localStorage.getItem(REGISTRATION_COMPLETE_KEY)==="1") switchScreen("screen-home"); } catch(_) {}
+    updateRegistrationScreen();
 
     /* Перший рендер головного меню */
     renderHomeMenu();
