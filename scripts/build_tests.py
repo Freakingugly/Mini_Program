@@ -75,15 +75,24 @@ def parse_docx(path):
 
     normalized = []
     for number, question in enumerate(questions, 1):
-        if len(question["options"]) != 4:
-            raise ValueError(f"{path.name}: питання {number}: потрібно 4 варіанти, знайдено {len(question['options'])}")
+        question_text = question["question"].strip()
+        options = [option.strip() for option in question["options"]]
+        explanation_text = question.get("explanation", "").strip()
+        if not question_text:
+            raise ValueError(f"{path.name}: питання {number}: порожнє формулювання")
+        if len(options) != 4:
+            raise ValueError(f"{path.name}: питання {number}: потрібно 4 варіанти, знайдено {len(options)}")
+        if any(not option for option in options):
+            raise ValueError(f"{path.name}: питання {number}: один або кілька варіантів порожні")
         if "correctIndex" not in question:
             raise ValueError(f"{path.name}: питання {number}: не позначено правильну відповідь")
+        if not explanation_text:
+            raise ValueError(f"{path.name}: питання {number}: відсутнє пояснення (додайте абзац «Пояснення: ...»)")
         normalized.append({
-            "question": question["question"].strip(),
-            "options": [option.strip() for option in question["options"]],
+            "question": question_text,
+            "options": options,
             "correctIndex": question["correctIndex"],
-            "explanation": question.get("explanation", "").strip(),
+            "explanation": explanation_text,
         })
     if len(normalized) != 50:
         raise ValueError(f"{path.name}: очікується 50 питань, знайдено {len(normalized)}")
