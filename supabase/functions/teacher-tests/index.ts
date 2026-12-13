@@ -6,7 +6,7 @@ Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return reply(405,{error:"Method not allowed"});
  const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!url||!anon||!service)return reply(500,{error:"Server configuration is incomplete"});
- const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\\s+/i,"");if(!jwt)return reply(401,{error:"Authentication required"});
+ const jwt=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();if(!jwt)return reply(401,{error:"Authentication required"});
  const caller=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:auth,error:authErr}=await caller.auth.getUser(jwt);if(authErr||!auth.user)return reply(401,{error:"Invalid session"});
  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}}),uid=auth.user.id;
