@@ -12,7 +12,11 @@ create table if not exists public.quiz_attempts (
   score integer not null check (score between 0 and 100),
   points integer not null check (points >= 0),
   correct_count integer not null check (correct_count >= 0),
-  total_count integer not null check (total_count > 0 and correct_count <= total_count),
+  total_count integer not null check (
+    total_count > 0 and correct_count <= total_count
+    and score = round(correct_count * 100.0 / total_count)
+    and points = correct_count * 10
+  ),
   elapsed_seconds integer not null check (elapsed_seconds between 0 and 86400),
   mistakes jsonb not null default '[]'::jsonb check (jsonb_typeof(mistakes) = 'array'),
   completed_at timestamptz not null,
@@ -25,15 +29,20 @@ create index if not exists quiz_attempts_user_completed_idx
 
 create table if not exists public.quiz_progress (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  snapshot jsonb not null check (
-    jsonb_typeof(snapshot) = 'object'
-    and snapshot->>'version' = '1'
-    and jsonb_typeof(snapshot->'questions') = 'array'
-    and jsonb_array_length(snapshot->'questions') between 1 and 100
-    and jsonb_typeof(snapshot->'currentIndex') = 'number'
-    and (snapshot->>'currentIndex')::integer >= 0
-    and (snapshot->>'currentIndex')::integer < jsonb_array_length(snapshot->'questions')
-    and pg_column_size(snapshot) <= 262144
+   snapshot jsonb not null check (
+    case
+      when jsonb_typeof(snapshot) = 'object'
+        and snapshot->>'version' = '1'
+        and jsonb_typeof(snapshot->'questions') = 'array'
+        and jsonb_typeof(snapshot->'currentIndex') = 'number'
+      then
+        jsonb_array_length(snapshot->'questions') between 1 and 100
+        and (snapshot->>'currentIndex')::numeric = trunc((snapshot->>'currentIndex')::numeric)
+        and (snapshot->>'currentIndex')::numeric >= 0
+        and (snapshot->>'currentIndex')::numeric < jsonb_array_length(snapshot->'questions')
+        and pg_column_size(snapshot) <= 262144
+      else false
+    end
   ),
   updated_at timestamptz not null default now()
 );
