@@ -110,9 +110,19 @@ else {
       !html.includes('data-theme-choice="light" aria-pressed="true"')) {
     fail("The light theme must be selected by default for new or invalid theme settings.");
   } else pass("The light theme is the default and is selected in the theme picker.");
-  if (html.includes('data-app-theme="pair"') || pickerThemes.includes("pair")) {
-    fail("The unused pair theme must not remain in the application.");
-  } else pass("The unused pair theme has been removed.");
+  if (!themes.includes("pair") || !pickerThemes.includes("pair")) {
+    fail("The Red Pair theme must be selectable and have an explicit palette.");
+  } else pass("The Red Pair theme is selectable and has an explicit palette.");
+  const requiredThemeImages = [
+    "cf2f2ba44a3f3d5d4c594167b777ea60.jpg",
+    "7be11bff13fb77f608a52506fccd64fd.jpg",
+    "fffa91ddebd141174030cbd7c81d2ca5.jpg",
+    "fa8bba3e62651a09742c8775912d9a47.jpg",
+    "a26cb16a418b08c87bf9d0d175b62a6e.jpg",
+  ];
+  const missingThemeImages = requiredThemeImages.filter((image) => !html.includes(image));
+  if (missingThemeImages.length) fail("Theme background image references are missing: " + missingThemeImages.join(", "));
+  else pass("All five photographic theme backgrounds are connected.");
 }
 
 if (!html.includes('fetch("./data/tests.json", { cache: "no-cache" })') || html.includes("data/tests.json?v=")) {
