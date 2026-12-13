@@ -1602,8 +1602,10 @@
       <div class="registration-visual" aria-hidden="true"><div class="registration-orbit"></div><div class="registration-person">👩🏻‍⚕️</div><span class="registration-telegram">➤</span><span class="registration-plus registration-plus-one">✚</span><span class="registration-plus registration-plus-two">✚</span></div>
       <div class="registration-account-card"><span class="registration-account-icon">◉</span><div><small>Твій профіль</small><strong id="registration-user-name">Профіль Telegram</strong><em id="registration-user-handle">Підтягнемо автоматично після входу</em></div></div>
       <div class="registration-benefits"><div><span>▥</span><p>Збереження результатів тестів</p></div><div><span>▤</span><p>Особиста та спільна бібліотека</p></div><div><span>✦</span><p>Навчальний прогрес і досягнення</p></div></div>
-      <button id="btn-registration-continue" class="registration-cta" type="button">➤ <span>Продовжити через Telegram</span></button>
+      <button id="btn-registration-continue" class="registration-cta" type="button">➤ <span>Увійти як студент через Telegram</span></button>
+      <button id="btn-login-teacher" class="guest-mode-link" type="button">🎓 Увійти як викладач</button>
       <button id="btn-continue-guest" class="guest-mode-link" type="button">Увійти як гість без реєстрації</button>
+      <p class="registration-footnote">Викладачеві достатньо один раз отримати схвалення адміністратора. Після цього доступ зберігається за Telegram-акаунтом.</p>
       <div id="registration-auth-status" class="registration-auth-status" aria-live="polite">Без пароля та зайвих анкет</div>
       <p class="registration-footnote">Твій Telegram-акаунт використовується для безпечного входу. Пароль створюється автоматично — вводити його не потрібно.</p>
     </section>
@@ -1906,6 +1908,7 @@
       </button>
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
+      <section class="teacher-section profile-account-section"><h3>Обліковий запис</h3><p class="teacher-muted">Вийдіть, щоб змінити спосіб входу. Ваші результати та роль викладача залишаться збереженими.</p><button id="btn-profile-logout" class="teacher-danger" type="button">↪ Вийти з акаунта</button></section>
     </section>
 
     <!-- ==================== БІБЛІОТЕКА ДОКУМЕНТІВ ==================== -->
@@ -19854,6 +19857,7 @@
       isAdmin: false
     };
 
+    const MANUAL_LOGOUT_KEY = "medical_manual_logout_v1";
     async function initializeTelegramAuth() {
       if (!window.supabase || !window.supabase.createClient) {
         window.medicalAuthState.status = "unavailable";
@@ -19862,6 +19866,7 @@
       }
       supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
       window.medicalSupabase = supabaseClient;
+      try { if (localStorage.getItem(MANUAL_LOGOUT_KEY) === "1") { window.medicalAuthState = { status: "guest", user: null, roles: [], isAdmin: false }; return; } } catch (_) {}
       if (!tg || !tg.initData) {
         window.medicalAuthState.status = "guest";
         return;
@@ -19907,7 +19912,7 @@
     }
     window.addEventListener("medical-auth-ready", updateAdminEntry);
     // Зберігаємо Promise авторизації, щоб дії з головного екрана могли дочекатися її завершення.
-    const telegramAuthPromise = initializeTelegramAuth();
+    let telegramAuthPromise = initializeTelegramAuth();
     telegramAuthPromise.finally(async () => { updateAdminEntry(); updateRegistrationScreen(); if (isGuestAccessMode() && supabaseClient) { try { await supabaseClient.auth.signOut(); window.medicalAuthState.status = "guest"; window.medicalAuthState.user = null; window.medicalAuthState.roles = []; } catch (_) {} } });
 
 
@@ -19923,18 +19928,21 @@
       }else if(auth.status==="initializing"){
         nameEl.textContent="Підключаємо Telegram…";handleEl.textContent="Зачекай кілька секунд";statusEl.textContent="Перевіряємо захищене з'єднання";button.disabled=true;
       }else{
-        nameEl.textContent="Профіль Telegram";handleEl.textContent="Відкрий застосунок через Telegram";statusEl.textContent="Для реєстрації відкрий Mini App у Telegram";button.disabled=true;
+        nameEl.textContent="Профіль Telegram";handleEl.textContent=(tg&&tg.initData)?"Готовий до входу через Telegram":"Відкрий застосунок через Telegram";statusEl.textContent=(tg&&tg.initData)?"Обери роль або увійди як гість":"Для входу через Telegram відкрий Mini App у боті";button.disabled=!(tg&&tg.initData);
       }
     }
     async function completeRegistration(){
       const button=document.getElementById("btn-registration-continue"),status=document.getElementById("registration-auth-status");
       button.disabled=true;status.textContent="Перевіряємо вхід…";
+      try { if(localStorage.getItem(MANUAL_LOGOUT_KEY)==="1"){localStorage.removeItem(MANUAL_LOGOUT_KEY);window.medicalAuthState.status="initializing";telegramAuthPromise=initializeTelegramAuth();} } catch (_) {}
       if(window.medicalAuthState?.status==="initializing")await telegramAuthPromise;
       if(window.medicalAuthState?.status!=="authenticated"){
         status.textContent="Не вдалося підтвердити Telegram. Закрий і знову відкрий Mini App у боті.";button.disabled=true;return;
       }
       try{localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1")}catch(_){}
-      haptic("success");showToast("Реєстрація успішна! Вітаємо в застосунку.");switchScreen("screen-home");updateRegistrationScreen();
+      haptic("success");showToast("Вхід успішний! Вітаємо в застосунку.");updateRegistrationScreen();
+      if(window.medicalLoginMode==="teacher"){window.medicalLoginMode=null;switchScreen("screen-teacher");window.dispatchEvent(new CustomEvent("medical-teacher-login-requested"));}
+      else {window.medicalLoginMode=null;switchScreen("screen-home");}
     }
 
     function switchScreen(screenId) {
@@ -21095,8 +21103,16 @@
 
     /* Прив'язка всіх кнопок навігації */
     document.getElementById("btn-registration-continue").addEventListener("click", completeRegistration);
+    document.getElementById("btn-login-teacher").addEventListener("click",()=>{window.medicalLoginMode="teacher";completeRegistration();});
+    document.getElementById("btn-profile-logout").addEventListener("click",async()=>{
+      const button=document.getElementById("btn-profile-logout");button.disabled=true;button.textContent="Вихід…";
+      try{if(supabaseClient)await supabaseClient.auth.signOut();}catch(error){console.error("Sign out error:",error);}
+      try{localStorage.setItem(MANUAL_LOGOUT_KEY,"1");localStorage.removeItem(REGISTRATION_COMPLETE_KEY);localStorage.removeItem("medical_access_mode_v1");}catch(_){}
+      window.medicalAccessMode=null;window.medicalAuthState={status:"guest",user:null,roles:[],isAdmin:false};window.medicalLoginMode=null;
+      button.disabled=false;button.textContent="↪ Вийти з акаунта";updateRegistrationScreen();switchScreen("screen-registration");showToast("Ви вийшли. Оберіть спосіб наступного входу.");
+    });
     document.getElementById("btn-continue-guest").addEventListener("click",async()=>{
-      try{localStorage.setItem("medical_access_mode_v1","guest");localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1");}catch(_){}
+      try{localStorage.removeItem(MANUAL_LOGOUT_KEY);localStorage.setItem("medical_access_mode_v1","guest");localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1");}catch(_){}
       window.medicalAccessMode="guest";if(supabaseClient){try{await supabaseClient.auth.signOut();}catch(_){}}window.medicalAuthState.status="guest";window.medicalAuthState.user=null;window.medicalAuthState.roles=[];showToast("Ви увійшли як гість");switchScreen("screen-home");
     });
     document.getElementById("btn-guest-test-code").addEventListener("click",()=>loadCustomTestByCode(document.getElementById("guest-test-code").value));
@@ -21518,6 +21534,7 @@ function collect(){return Array.from(document.querySelectorAll("#teacher-questio
 async function loadTests(){const d=await api("teacher-tests",{action:"list"}),box=$("teacher-tests-list");box.innerHTML="";if(!d.tests||!d.tests.length){box.textContent="Поки що тестів немає.";return;}d.tests.forEach(t=>{const row=document.createElement("div");row.className="teacher-test-row";row.innerHTML='<strong>'+esc(t.title)+'</strong><div class="teacher-muted">'+(t.is_published?"Опублікований":"Чернетка")+'</div><button class="teacher-secondary" data-pub="'+esc(t.id)+'" data-value="'+(!t.is_published)+'">'+(t.is_published?"Зняти з публікації":"Опублікувати")+'</button><button class="teacher-secondary" data-res="'+esc(t.id)+'">Результати</button><button class="teacher-secondary" data-copy="'+esc(t.share_token)+'">Копіювати посилання</button><div id="res-'+esc(t.id)+'"></div>';box.appendChild(row);});}
 async function refresh(){if(auth().status!=="authenticated"){$("teacher-profile-status").textContent="Увійдіть через Telegram, щоб подати заявку.";return;}try{const d=await api("teacher-role",{action:"my_status"}),teacher=d.is_teacher||auth().roles&&auth().roles.includes("admin");$("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;if(teacher){$("teacher-profile-status").textContent="Відкрити кабінет викладача";await loadTests();}else{const st=d.request&&d.request.status;$("teacher-apply-status").textContent=st==="pending"?"Заявка очікує розгляду":st==="rejected"?"Заявку відхилено. Можна подати повторно.":"Заявку ще не подано.";$("teacher-apply-btn").disabled=st==="pending";$("teacher-apply-btn").textContent=st==="pending"?"Заявку подано":"Подати заявку";$("teacher-profile-status").textContent=$("teacher-apply-status").textContent;}}catch(e){$("teacher-apply-status").textContent=e.message;}}
 $("teacher-profile-entry").addEventListener("click",()=>{if(auth().status!=="authenticated"){toast("Увійдіть через Telegram.");return;}switchScreen("screen-teacher");refresh();});
+window.addEventListener("medical-teacher-login-requested",()=>{refresh();});
 $("teacher-back").addEventListener("click",()=>switchScreen("screen-profile"));
 $("teacher-add-question").addEventListener("click",addQuestion);addQuestion();
 $("teacher-question-list").addEventListener("click",e=>{if(e.target.classList.contains("tq-remove"))e.target.closest(".teacher-question").remove();});
