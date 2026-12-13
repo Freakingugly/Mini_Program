@@ -1,0 +1,66 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), {
+  status, headers: { "Content-Type": "application/json" },
+});
+
+function normalizePhone(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const compact = value.replace(/[\\s().-]/g, "");
+  if (!/^\\+[1-9][0-9]{7,14}$/.test(compact)) return null;
+  return compact;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") return json(405, { error: "Method not allowed" });
+
+  const expectedSecret = Deno.env.get("TELEGRAM_CONTACT_WEBHOOK_SECRET");
+  const receivedSecret = req.headers.get("X-Telegram-Bot-Api-Secret-Token");
+  if (!expectedSecret || !receivedSecret || receivedSecret !== expectedSecret) {
+    return json(401, { error: "Invalid webhook secret" });
+  }
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !service) return json(500, { error: "Server configuration is incomplete" });
+
+  let update: any;
+  try { update = await req.json(); } catch { return json(400, { error: "Invalid JSON" }); }
+
+  const message = update?.message;
+  const senderId = Number(message?.from?.id);
+  const contact = message?.contact;
+  if (!Number.isSafeInteger(senderId) || !contact) return json(200, { ok: true, ignored: true });
+
+  // A shared contact is trusted only when Telegram marks it as the sender's own contact.
+  if (Number(contact.user_id) !== senderId) {
+    return json(200, { ok: true, ignored: true, reason: "contact_not_owned_by_sender" });
+  }
+  const phone = normalizePhone(contact.phone_number);
+  if (!phone) return json(200, { ok: true, ignored: true, reason: "invalid_phone_format" });
+
+  const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error: saveError } = await db.from("telegram_phone_verifications").upsert({
+    telegram_id: senderId, phone_e164: phone, verified_at: new Date().toISOString(),
+  }, { onConflict: "telegram_id" });
+  if (saveError) {
+    console.error("Could not store verified Telegram phone:", saveError.message);
+    return json(500, { error: "Could not store verified contact" });
+  }
+
+  const { data: identity, error: identityError } = await db.from("telegram_identities")
+    .select("auth_user_id").eq("telegram_id", senderId).maybeSingle();
+  if (identityError) return json(500, { error: "Could not load Telegram identity" });
+
+  if (identity?.auth_user_id) {
+    const { error: claimError } = await db.rpc("claim_preassigned_role", {
+      p_telegram_id: senderId, p_auth_user_id: identity.auth_user_id,
+    });
+    if (claimError) {
+      console.error("Could not claim preassigned role:", claimError.message);
+      return json(500, { error: "Could not apply preassigned role" });
+    }
+  }
+
+  return json(200, { ok: true });
+});
