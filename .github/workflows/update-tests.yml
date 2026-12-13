@@ -7,12 +7,14 @@ on:
       - "tests/**/*.docx"
       - "scripts/build_tests.py"
       - "data/answer_length_review_overrides.json"
+      - ".github/workflows/update-tests.yml"
   pull_request:
     branches: ["main"]
     paths:
       - "tests/**/*.docx"
       - "scripts/build_tests.py"
       - "data/answer_length_review_overrides.json"
+      - ".github/workflows/update-tests.yml"
   workflow_dispatch:
 
 permissions:
