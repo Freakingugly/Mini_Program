@@ -26,6 +26,7 @@ Deno.serve(async (req: Request) => {
 
   let payload: {
     share_token?: string;
+    submission_id?: string;
     answers?: Array<{ question_index?: number; selected_index?: number | null }>;
     elapsed_seconds?: number;
     guest_name?: string;
@@ -38,8 +39,15 @@ Deno.serve(async (req: Request) => {
   }
 
   const token = payload.share_token?.trim();
+  const submissionId = payload.submission_id?.trim();
   if (!token || token.length > 128 || !Array.isArray(payload.answers)) {
     return json(400, { error: "share_token and answers are required" });
+  }
+  if (submissionId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionId)) {
+    return json(400, { error: "submission_id must be a UUID" });
+  }
+  if (payload.answers.length > 500) {
+    return json(413, { error: "Too many answers in one submission" });
   }
   const elapsed = payload.elapsed_seconds;
   if (!Number.isInteger(elapsed) || elapsed! < 0 || elapsed! > 86400) {
@@ -81,8 +89,8 @@ Deno.serve(async (req: Request) => {
   if (!studentUserId && !test.allow_guest) return json(403, { error: "Guest attempts are not allowed for this test" });
 
   const questions = test.questions;
-  if (!Array.isArray(questions) || questions.length === 0) {
-    return json(422, { error: "Test has no valid questions" });
+  if (!Array.isArray(questions) || questions.length === 0 || questions.length > 500) {
+    return json(422, { error: "Test has no valid questions or exceeds the question limit" });
   }
   if (test.time_limit_seconds && elapsed! > test.time_limit_seconds + 300) {
     return json(422, { error: "Elapsed time exceeds the test limit" });
@@ -122,10 +130,24 @@ Deno.serve(async (req: Request) => {
     return json(400, { error: "Guest name is required and fields must be 120 characters or fewer" });
   }
 
+  // A retry with the same client UUID returns the original result instead of
+  // creating a second teacher-visible attempt.
+  if (submissionId) {
+    const { data: existingAttempt, error: existingError } = await admin
+      .from("test_attempts")
+      .select("id, score_percent, correct_count, total_count, elapsed_seconds, submitted_at")
+      .eq("test_id", test.id)
+      .eq("submission_id", submissionId)
+      .maybeSingle();
+    if (existingError) return json(500, { error: "Could not verify previous submission" });
+    if (existingAttempt) return json(200, { attempt: existingAttempt, duplicate: true });
+  }
+
   const { data: attempt, error: insertError } = await admin
     .from("test_attempts")
     .insert({
       test_id: test.id,
+      submission_id: submissionId ?? null,
       student_user_id: studentUserId,
       guest_name: studentUserId ? null : guestName,
       guest_group: studentUserId ? null : (guestGroup || null),
@@ -138,6 +160,15 @@ Deno.serve(async (req: Request) => {
     .select("id, score_percent, correct_count, total_count, elapsed_seconds, submitted_at")
     .single();
 
+  if (insertError?.code === "23505" && submissionId) {
+    const { data: existingAttempt, error: retryLookupError } = await admin
+      .from("test_attempts")
+      .select("id, score_percent, correct_count, total_count, elapsed_seconds, submitted_at")
+      .eq("test_id", test.id)
+      .eq("submission_id", submissionId)
+      .maybeSingle();
+    if (!retryLookupError && existingAttempt) return json(200, { attempt: existingAttempt, duplicate: true });
+  }
   if (insertError) return json(500, { error: "Could not save test result" });
-  return json(201, { attempt });
+  return json(201, { attempt, duplicate: false });
 });

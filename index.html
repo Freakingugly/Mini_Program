@@ -21264,7 +21264,7 @@
 
 
     /* ==================== ТЕСТ ЗА КОДОМ ВИКЛАДАЧА ==================== */
-    const customTestFlow = { token:"", test:null, answers:[], startedAt:0, timer:null };
+    const customTestFlow = { token:"", submissionId:"", test:null, answers:[], startedAt:0, timer:null };
     function openCustomTestOverlay(){document.getElementById("custom-test-overlay").classList.add("open");document.body.style.overflow="hidden";}
     function closeCustomTestOverlay(){if(customTestFlow.timer)clearInterval(customTestFlow.timer);customTestFlow.timer=null;document.getElementById("custom-test-overlay").classList.remove("open");document.body.style.overflow="";}
     function customTestError(message){document.getElementById("custom-test-error").textContent=message||"";}
@@ -21276,7 +21276,7 @@
         const {data,error}=await supabaseClient.rpc("get_published_test",{p_share_token:token});
         if(error)throw error;
         if(!data||!Array.isArray(data.questions)||!data.questions.length)throw new Error("Тест не знайдено, він не опублікований або доступ заборонений.");
-        customTestFlow.token=token;customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);
+        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);
         document.getElementById("custom-test-title").textContent=data.title||"Тест викладача";
         document.getElementById("custom-test-description").textContent=data.description||"Вкажи ім’я перед початком. Результат буде передано викладачу.";
         const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
@@ -21320,7 +21320,7 @@
       if(customTestFlow.timer)clearInterval(customTestFlow.timer);
       const elapsed=Math.max(0,Math.floor((Date.now()-customTestFlow.startedAt)/1000)),auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
       try{
-        const payload={share_token:customTestFlow.token,answers:customTestFlow.answers.map((selected_index,question_index)=>({question_index,selected_index})),elapsed_seconds:elapsed};
+        const payload={share_token:customTestFlow.token,submission_id:customTestFlow.submissionId,answers:customTestFlow.answers.map((selected_index,question_index)=>({question_index,selected_index})),elapsed_seconds:elapsed};
         if(!signedIn){payload.guest_name=customTestFlow.participantName;payload.guest_group=customTestFlow.participantGroup;}
         const {data,error}=await supabaseClient.functions.invoke("submit-test-attempt",{body:payload});if(error)throw error;if(!data?.attempt)throw new Error("Сервер не повернув результат");
         const attempt=data.attempt,result=document.getElementById("custom-test-result");document.getElementById("custom-test-questions").hidden=true;result.hidden=false;result.innerHTML="";
