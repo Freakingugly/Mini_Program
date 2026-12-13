@@ -1,0 +1,82 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+const root = process.cwd();
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const failures = [];
+const pass = (message) => console.log("PASS", message);
+const fail = (message) => failures.push(message);
+
+// Parse every inline browser script without executing application code.
+const inlineScripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+  .filter(([, attrs, body]) => !/\\bsrc\\s*=/.test(attrs) && body.trim());
+if (!inlineScripts.length) fail("No inline JavaScript was found.");
+else {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "mini-program-check-"));
+  try {
+    inlineScripts.forEach(([, , body], index) => {
+      const file = path.join(tempDir, `inline-${index + 1}.js`);
+      fs.writeFileSync(file, body);
+      const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8", maxBuffer: 20 * 1024 * 1024 });
+      if (result.status !== 0) fail(`Inline script ${index + 1} has a syntax error: ${result.stderr || result.stdout}`);
+    });
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+  if (!failures.length) pass(`JavaScript syntax is valid (${inlineScripts.length} inline scripts).`);
+}
+
+// Check actual HTML markup, excluding script/style text that may contain template IDs.
+const markup = html
+  .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, "")
+  .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, "");
+const ids = [...markup.matchAll(/\\bid\\s*=\\s*["']([^"']+)["']/gi)].map((match) => match[1]);
+const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
+if (duplicateIds.length) fail(`Duplicate HTML IDs: ${duplicateIds.join(", ")}`);
+else pass(`HTML IDs are unique (${ids.length} IDs).`);
+
+const requiredIds = [
+  "screen-registration", "screen-home", "screen-profile", "screen-library",
+  "screen-favorites", "screen-teacher", "btn-registration-continue",
+  "btn-login-teacher", "btn-continue-guest", "btn-nav-home",
+  "btn-nav-profile", "btn-nav-teacher",
+];
+const missingIds = requiredIds.filter((id) => !ids.includes(id));
+if (missingIds.length) fail(`Required application elements are missing: ${missingIds.join(", ")}`);
+else pass("Required screens and navigation controls exist.");
+
+// Guard against regressions in screen navigation and exposed secrets.
+const switcher = html.match(/function switchScreen\\(screenId\\)\\s*\\{([\\s\\S]*?)\\n    \\}/);
+if (!switcher || !/style\\.removeProperty\\(["']display["']\\)/.test(switcher[1])) {
+  fail("Screen navigation must clear inline display styles before activating a screen.");
+} else pass("Screen navigation clears conflicting inline display styles.");
+
+if (html.includes("SUPABASE_SERVICE_ROLE_KEY") || html.includes("TELEGRAM_BOT_TOKEN")) {
+  fail("A server-only secret name appears in the browser application.");
+} else pass("No server-only secret names are exposed in index.html.");
+
+// Verify theme picker options map to actual theme styles.
+const themeMatch = html.match(/const APP_THEMES\\s*=\\s*\\[([^\\]]+)\\]/);
+if (!themeMatch) fail("APP_THEMES list was not found.");
+else {
+  const themes = [...themeMatch[1].matchAll(/["']([a-z0-9_-]+)["']/g)].map((match) => match[1]);
+  const missingThemes = themes.filter((theme) => !html.includes(`data-app-theme="${theme}"`));
+  if (missingThemes.length) fail(`Theme styles are missing for: ${missingThemes.join(", ")}`);
+  else pass(`Theme options have matching CSS selectors (${themes.join(", ")}).`);
+}
+
+for (const file of ["supabase/functions/teacher-role/index.ts", "supabase/functions/teacher-tests/index.ts"]) {
+  const source = fs.readFileSync(path.join(root, file), "utf8");
+  if (!source.includes('replace(/^Bearer\\\\s+/i,"").trim()')) {
+    fail(`${file} does not normalize the Authorization Bearer token correctly.`);
+  } else pass(`${file}: Bearer token parsing is valid.`);
+}
+
+if (failures.length) {
+  for (const failure of failures) console.error("FAIL", failure);
+  process.exitCode = 1;
+} else {
+  console.log("All application smoke checks passed.");
+}
