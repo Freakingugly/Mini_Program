@@ -12,3 +12,9 @@ verify_jwt = false
 
 [functions.moderation-admin]
 verify_jwt = false
+
+[functions.account-data-reset]
+verify_jwt = true
+
+[functions.telegram-contact-webhook]
+verify_jwt = false
