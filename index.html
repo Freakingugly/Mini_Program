@@ -20336,6 +20336,13 @@
 
     const QUIZ_PROGRESS_KEY = "med_quiz_progress_v1";
 
+    function learningStorageKey(baseKey) {
+      const auth = window.medicalAuthState || {};
+      return auth.status === "authenticated" && auth.user?.id
+        ? baseKey + "_" + auth.user.id
+        : baseKey;
+    }
+
     function isGuestAccessMode() { try { return window.medicalAccessMode === "guest" || localStorage.getItem("medical_access_mode_v1") === "guest"; } catch (_) { return window.medicalAccessMode === "guest"; } }
 
     function saveQuizProgress() {
@@ -20354,8 +20361,19 @@
         savedAt: Date.now()
       };
       try {
-        localStorage.setItem(QUIZ_PROGRESS_KEY, JSON.stringify(snapshot));
+        const progressKey = learningStorageKey(QUIZ_PROGRESS_KEY);
+        localStorage.setItem(progressKey, JSON.stringify(snapshot));
         updateResumeButton();
+        const auth = window.medicalAuthState || {};
+        if (auth.status === "authenticated" && auth.user?.id && supabaseClient) {
+          supabaseClient.from("quiz_progress").upsert({
+            user_id: auth.user.id,
+            snapshot,
+            updated_at: new Date(snapshot.savedAt).toISOString()
+          }, { onConflict: "user_id" }).then(({ error }) => {
+            if (error) console.warn("Не вдалося синхронізувати прогрес тесту:", error);
+          }).catch(error => console.warn("Помилка синхронізації прогресу:", error));
+        }
       } catch (_) {
         showToast("Не вдалося зберегти прогрес тесту на цьому пристрої");
       }
@@ -20363,7 +20381,7 @@
 
     function readQuizProgress() {
       try {
-        const value = JSON.parse(localStorage.getItem(QUIZ_PROGRESS_KEY) || "null");
+        const value = JSON.parse(localStorage.getItem(learningStorageKey(QUIZ_PROGRESS_KEY)) || "null");
         if (!value || value.version !== 1 || !Array.isArray(value.questions) ||
             !value.questions.length || !Number.isInteger(value.currentIndex) ||
             value.currentIndex < 0 || value.currentIndex >= value.questions.length) return null;
@@ -20535,7 +20553,7 @@
 
     function readHistory() {
       try {
-        const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        const value = JSON.parse(localStorage.getItem(learningStorageKey(HISTORY_KEY)) || "[]");
         return Array.isArray(value) ? value : [];
       } catch (_) { return []; }
     }
@@ -20565,14 +20583,129 @@
       };
       history.push(attempt);
       try {
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-        if (!localStorage.getItem(PROFILE_KEY)) {
-          localStorage.setItem(PROFILE_KEY, new Date().toISOString());
+        localStorage.setItem(learningStorageKey(HISTORY_KEY), JSON.stringify(history));
+        const profileKey = learningStorageKey(PROFILE_KEY);
+        if (!localStorage.getItem(profileKey)) {
+          localStorage.setItem(profileKey, new Date().toISOString());
+        }
+        const auth = window.medicalAuthState || {};
+        if (auth.status === "authenticated" && auth.user?.id && supabaseClient) {
+          const row = {
+            user_id: auth.user.id,
+            client_attempt_id: String(attempt.id).slice(0, 80),
+            subject_id: String(attempt.subjectId).slice(0, 80),
+            subject: String(attempt.subject).slice(0, 160),
+            difficulty_id: String(attempt.difficultyId).slice(0, 80),
+            difficulty: String(attempt.difficulty).slice(0, 80),
+            score: attempt.score,
+            points: attempt.points,
+            correct_count: attempt.correctCount,
+            total_count: attempt.total,
+            elapsed_seconds: attempt.elapsedSeconds,
+            mistakes: attempt.mistakes,
+            completed_at: attempt.date
+          };
+          supabaseClient.from("quiz_attempts")
+            .upsert(row, { onConflict: "user_id,client_attempt_id", ignoreDuplicates: true })
+            .then(({ error }) => {
+              if (error) console.warn("Результат збережено локально; синхронізація відбудеться пізніше:", error);
+            }).catch(error => console.warn("Помилка синхронізації результату:", error));
         }
       } catch (_) {
         showToast("Не вдалося зберегти історію на пристрої");
       }
     }
+
+    let learningSyncPromise = null;
+    async function syncLearningData() {
+      const auth = window.medicalAuthState || {};
+      if (auth.status !== "authenticated" || !auth.user?.id || !supabaseClient) return;
+      if (learningSyncPromise) return learningSyncPromise;
+      const userId = auth.user.id;
+      learningSyncPromise = (async () => {
+        try {
+          const history = readHistory();
+          const pendingRows = history.filter(item => item && item.id).map(item => ({
+            user_id: userId,
+            client_attempt_id: String(item.id).slice(0, 80),
+            subject_id: String(item.subjectId || "unknown").slice(0, 80),
+            subject: String(item.subject || "Тест").slice(0, 160),
+            difficulty_id: String(item.difficultyId || "unknown").slice(0, 80),
+            difficulty: String(item.difficulty || "—").slice(0, 80),
+            score: Math.max(0, Math.min(100, Math.round(Number(item.score) || 0))),
+            points: Math.max(0, Math.round(Number(item.points) || 0)),
+            correct_count: Math.max(0, Math.round(Number(item.correctCount) || 0)),
+            total_count: Math.max(1, Math.round(Number(item.total) || 1)),
+            elapsed_seconds: Math.max(0, Math.min(86400, Math.round(Number(item.elapsedSeconds) || 0))),
+            mistakes: Array.isArray(item.mistakes) ? item.mistakes : [],
+            completed_at: Number.isFinite(Date.parse(item.date)) ? new Date(item.date).toISOString() : new Date().toISOString()
+          })).filter(row => row.correct_count <= row.total_count && row.score === Math.round(row.correct_count * 100 / row.total_count) && row.points === row.correct_count * 10);
+          if (pendingRows.length) {
+            const { error } = await supabaseClient.from("quiz_attempts")
+              .upsert(pendingRows, { onConflict: "user_id,client_attempt_id", ignoreDuplicates: true });
+            if (error) throw error;
+          }
+          const { data: remoteRows, error: historyError } = await supabaseClient
+            .from("quiz_attempts")
+            .select("client_attempt_id,subject_id,subject,difficulty_id,difficulty,score,points,correct_count,total_count,elapsed_seconds,mistakes,completed_at")
+            .eq("user_id", userId)
+            .order("completed_at", { ascending: false })
+            .limit(1000);
+          if (historyError) throw historyError;
+          const merged = new Map();
+          history.forEach(item => merged.set(String(item.id), item));
+          (remoteRows || []).forEach(row => merged.set(row.client_attempt_id, {
+            id: row.client_attempt_id,
+            subjectId: row.subject_id,
+            subject: row.subject,
+            difficultyId: row.difficulty_id,
+            difficulty: row.difficulty,
+            score: Number(row.score),
+            points: Number(row.points),
+            correctCount: Number(row.correct_count),
+            total: Number(row.total_count),
+            elapsedSeconds: Number(row.elapsed_seconds),
+            mistakes: Array.isArray(row.mistakes) ? row.mistakes : [],
+            date: row.completed_at
+          }));
+          const mergedHistory = [...merged.values()].sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
+          localStorage.setItem(learningStorageKey(HISTORY_KEY), JSON.stringify(mergedHistory));
+          if (mergedHistory.length) {
+            const first = mergedHistory.reduce((min,item) => Date.parse(item.date) < Date.parse(min) ? item.date : min, mergedHistory[0].date);
+            localStorage.setItem(learningStorageKey(PROFILE_KEY), first);
+          }
+
+          const progressKey = learningStorageKey(QUIZ_PROGRESS_KEY);
+          const localProgress = readQuizProgress();
+          const { data: remoteProgress, error: progressError } = await supabaseClient
+            .from("quiz_progress").select("snapshot,updated_at").eq("user_id", userId).maybeSingle();
+          if (progressError) throw progressError;
+          const localTime = Number(localProgress?.savedAt) || 0;
+          const remoteTime = remoteProgress?.updated_at ? Date.parse(remoteProgress.updated_at) : 0;
+          if (localProgress && localTime > remoteTime) {
+            const { error } = await supabaseClient.from("quiz_progress").upsert({
+              user_id: userId,
+              snapshot: localProgress,
+              updated_at: new Date(localTime).toISOString()
+            }, { onConflict: "user_id" });
+            if (error) throw error;
+          } else if (remoteProgress?.snapshot) {
+            localStorage.setItem(progressKey, JSON.stringify(remoteProgress.snapshot));
+          }
+          updateResumeButton();
+          renderHomeProgress();
+          if (document.getElementById("screen-profile")?.classList.contains("active")) renderProfile();
+          console.info("Історію та прогрес навчання синхронізовано з Supabase.");
+        } catch (error) {
+          console.warn("Синхронізація навчальних даних не завершилася:", error);
+        } finally {
+          learningSyncPromise = null;
+        }
+      })();
+      return learningSyncPromise;
+    }
+    window.addEventListener("medical-auth-ready", syncLearningData);
+    window.addEventListener("medical-auth-state-updated", syncLearningData);
 
     /* ==================== ФОТО ПРОФІЛЮ ==================== */
     const AVATAR_KEY = "med_quiz_profile_avatar_v1";
@@ -20904,7 +21037,7 @@
 
     function renderProfile() {
       const history = readHistory();
-      const firstSaved = localStorage.getItem(PROFILE_KEY);
+      const firstSaved = localStorage.getItem(learningStorageKey(PROFILE_KEY));
       const firstDate = firstSaved || (history.length ? history[0].date : null);
       document.getElementById("profile-first-date").textContent =
         firstDate ? new Date(firstDate).toLocaleDateString("uk-UA") : "Ще немає даних";
@@ -21004,7 +21137,13 @@
     /* ==================== ЕКРАН 3: РЕЗУЛЬТАТИ ТЕСТУ ==================== */
     function finishQuiz() {
       stopTimer();
-      try { localStorage.removeItem(QUIZ_PROGRESS_KEY); } catch (_) {}
+      try { localStorage.removeItem(learningStorageKey(QUIZ_PROGRESS_KEY)); } catch (_) {}
+      const auth = window.medicalAuthState || {};
+      if (auth.status === "authenticated" && auth.user?.id && supabaseClient) {
+        supabaseClient.from("quiz_progress").delete().eq("user_id", auth.user.id)
+          .then(({ error }) => { if (error) console.warn("Не вдалося видалити завершений прогрес із сервера:", error); })
+          .catch(error => console.warn("Помилка видалення прогресу:", error));
+      }
       updateResumeButton();
       const total = state.questions.length;
       const correctCount = state.userAnswers.filter((a) => a.isCorrect).length;
@@ -21399,8 +21538,9 @@
 
     /* Фіксуємо перший вхід на цьому пристрої */
     try {
-      if (!localStorage.getItem(PROFILE_KEY)) {
-        localStorage.setItem(PROFILE_KEY, new Date().toISOString());
+      const profileKey = learningStorageKey(PROFILE_KEY);
+      if (!localStorage.getItem(profileKey)) {
+        localStorage.setItem(profileKey, new Date().toISOString());
       }
     } catch (_) {}
 
