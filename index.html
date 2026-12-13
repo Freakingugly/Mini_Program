@@ -19959,21 +19959,7 @@
       }
     }
     function activateAppScreen(screenId){
-      const target=document.getElementById(screenId);
-      if(!target) return false;
-      document.querySelectorAll(".screen").forEach(el=>{
-        el.classList.remove("active");
-        el.style.display="none";
-        el.setAttribute("aria-hidden","true");
-      });
-      target.hidden=false;
-      target.removeAttribute("hidden");
-      target.style.display="flex";
-      target.classList.add("active");
-      target.setAttribute("aria-hidden","false");
-      document.body.dataset.currentScreen=screenId;
-      window.scrollTo(0,0);
-      return true;
+      return switchScreen(screenId);
     }
 
     async function completeRegistration(){
@@ -20019,8 +20005,6 @@
           return;
         }
         if(wantsTeacher)showToast("Вхід як викладач успішний. Ти на головній сторінці.");
-        requestAnimationFrame(()=>activateAppScreen("screen-home"));
-        setTimeout(()=>activateAppScreen("screen-home"),150);
       } catch(error) {
         console.error("Registration completion failed:",error);
         if(status)status.textContent="Вхід підтверджено, але сталася помилка переходу. Спробуй оновити застосунок.";
@@ -20030,10 +20014,23 @@
     }
 
     function switchScreen(screenId) {
-      document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
-      document.getElementById(screenId).classList.add("active");
+      const target = document.getElementById(screenId);
+      if (!target) {
+        console.error("Screen not found:", screenId);
+        return false;
+      }
+      document.querySelectorAll(".screen").forEach((el) => {
+        el.classList.remove("active");
+        el.hidden = false;
+        el.removeAttribute("hidden");
+        el.style.removeProperty("display");
+        el.setAttribute("aria-hidden", "true");
+      });
+      target.classList.add("active");
+      target.setAttribute("aria-hidden", "false");
       document.body.dataset.currentScreen = screenId;
       window.scrollTo(0, 0);
+      return true;
     }
 
     /* ==================== ОБРАНІ ЗАПИТАННЯ ==================== */
@@ -21643,7 +21640,7 @@ async function refresh(){
  $("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;
  if(teacher){try{await loadTests();}catch(e){console.error("Не вдалося завантажити тести викладача:",e);}}
 }
-function openTeacherScreen(){const target=$("screen-teacher");if(!target){toast("Не вдалося знайти екран викладача. Перейдіть на головну сторінку.");const home=$("screen-home");if(home){document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));home.classList.add("active");document.body.dataset.currentScreen="screen-home";}return;}document.querySelectorAll(".screen").forEach(el=>{el.classList.remove("active");el.style.display="";});target.hidden=false;target.removeAttribute("hidden");target.style.display="flex";target.classList.add("active");target.setAttribute("aria-hidden","false");document.body.dataset.currentScreen="screen-teacher";window.scrollTo(0,0);refresh();}
+function openTeacherScreen(){if(!activateAppScreen("screen-teacher")){toast("Не вдалося знайти екран викладача. Перейдіть на головну сторінку.");activateAppScreen("screen-home");return;}refresh();}
 window.medicalOpenTeacherScreen=openTeacherScreen;
 window.addEventListener("medical-auth-ready",refresh);
 window.addEventListener("medical-auth-state-updated",refresh);
