@@ -19743,12 +19743,21 @@
     // Вбудована база вище залишається резервною, якщо мережа тимчасово недоступна.
     const TEST_BANK_READY = (async () => {
       try {
-        const response = await fetch(`./data/tests.json?v=${Date.now()}`, { cache: "no-store" });
+        const response = await fetch("./data/tests.json", { cache: "no-cache" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const remoteBank = await response.json();
         const requiredSubjects = ["anatomy", "pharmacology", "biochemistry", "physiology", "pathology", "microbiology", "therapy", "surgery"];
         const requiredLevels = ["basic", "medium", "clinical", "mix"];
-        const valid = requiredSubjects.every(subject => remoteBank[subject] && requiredLevels.every(level => Array.isArray(remoteBank[subject][level])));
+        const valid = requiredSubjects.every(subject => remoteBank[subject] && requiredLevels.every(level => {
+          const questions = remoteBank[subject][level];
+          return Array.isArray(questions) && questions.length > 0 && questions.every(question =>
+            typeof question?.question === "string" && question.question.trim() &&
+            Array.isArray(question.options) && question.options.length >= 2 &&
+            question.options.every(option => typeof option === "string" && option.trim()) &&
+            Number.isInteger(question.correctIndex) && question.correctIndex >= 0 &&
+            question.correctIndex < question.options.length
+          );
+        }));
         if (!valid) throw new Error("Неповна структура спільної бази тестів");
         TEST_BANK = remoteBank;
         console.info("Спільну базу тестів завантажено з GitHub.");
