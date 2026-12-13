@@ -150,7 +150,7 @@ const requiredPolicies = [
   "admins or owners delete library files",
 ];
 const missingPolicies = requiredPolicies.filter((policy) => !libraryMigration.includes(policy));
-const activeChecks = [...libraryMigration.matchAll(/public\\.is_active_user\\(\\)/g)].length;
+const activeChecks = libraryMigration.split("public.is_active_user()").length - 1;
 if (missingPolicies.length || activeChecks < 10) {
   fail("The library security migration is missing active-user checks or policies.");
 } else pass("Library access policies require an active account.");
