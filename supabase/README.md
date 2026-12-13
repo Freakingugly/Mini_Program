@@ -23,11 +23,9 @@
 - Обмеження EXECUTE для SECURITY DEFINER-функцій.
 - Оптимізація RLS-політик та звуження табличних прав.
 
-Для застосування нових міграцій у підключеному проєкті використовуй Supabase CLI:
-```bash
-supabase link --project-ref <project-ref>
-supabase db push
-```
+**Важливо щодо migration history:** поточна production-база містить схему з усіх восьми основних міграцій, але частина попередніх змін була виконана через SQL Editor. Записи в `supabase_migrations.schema_migrations` не повністю збігаються з версіями файлів у репозиторії. Тому не запускай `supabase db push` до окремого узгодження migration history через Supabase CLI `migration repair`. Інакше CLI може спробувати повторно застосувати вже виконані міграції.
+
+До узгодження історії нові production-зміни потрібно спочатку перевіряти на відповідність поточній схемі та застосовувати контрольовано. Після repair перевір `supabase migration list`, а вже потім використовуй `supabase db push`.
 
 ## Edge Functions
 
