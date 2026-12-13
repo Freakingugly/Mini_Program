@@ -55,7 +55,7 @@ jobs:
 
           missing=0
           for version in 202612120001 202612120002 202612130001 202612130002 202612130003 202612130004 202612130005 202612130006 202612140001 202612140002 202612140003; do
-            if ! printf '%s\n' "$final_history" | grep -Fq "`$version`"; then
+            if ! printf '%s\n' "$final_history" | grep -Fq "$version"; then
               echo "::error::Expected migration $version is missing from final history."
               missing=1
             fi
