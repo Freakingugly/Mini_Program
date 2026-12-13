@@ -90,6 +90,22 @@ def parse_docx(path):
     return normalized
 
 
+def balance_options(questions, subject, level):
+    """Рівномірно розподіляє правильні відповіді між A/B/C/D без зміни змісту."""
+    offset = sum(ord(char) for char in f"{subject}/{level}") % 4
+    for index, question in enumerate(questions):
+        correct = question["options"][question["correctIndex"]]
+        distractors = [option for i, option in enumerate(question["options"]) if i != question["correctIndex"]]
+        shift = (index + offset) % 3
+        distractors = distractors[shift:] + distractors[:shift]
+        position = (index + offset) % 4
+        options = list(distractors)
+        options.insert(position, correct)
+        question["options"] = options
+        question["correctIndex"] = position
+    return questions
+
+
 def main():
     bank = {subject: {level: [] for level in LEVELS.values()} for subject in sorted(SUBJECTS)}
     files = sorted(TESTS.rglob("*.docx"))
@@ -97,7 +113,7 @@ def main():
     for path in files:
         subject, level = identify(path)
         if bank[subject][level]: raise ValueError(f"Дубль набору тестів: {subject}/{level}")
-        bank[subject][level] = parse_docx(path)
+        bank[subject][level] = balance_options(parse_docx(path), subject, level)
         print(f"OK: {path.relative_to(ROOT)} — {len(bank[subject][level])} питань")
     missing = [(s, l) for s in sorted(SUBJECTS) for l in LEVELS.values() if len(bank[s][l]) != 50]
     if missing:
