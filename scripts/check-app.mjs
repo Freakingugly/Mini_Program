@@ -120,9 +120,14 @@ else {
     "fa8bba3e62651a09742c8775912d9a47.jpg",
     "a26cb16a418b08c87bf9d0d175b62a6e.jpg",
   ];
-  const missingThemeImages = requiredThemeImages.filter((image) => !html.includes(image));
-  if (missingThemeImages.length) fail("Theme background image references are missing: " + missingThemeImages.join(", "));
-  else pass("All five photographic theme backgrounds are connected.");
+  const imageCommit = "03dd7552f4020e7060f2e3e9fb536bcb90ff83e3";
+  const imageBaseUrl = "https://raw.githubusercontent.com/Freakingugly/Mini_Program/" + imageCommit + "/";
+  const missingThemeImages = requiredThemeImages.filter((image) => !html.includes(imageBaseUrl + image));
+  if (missingThemeImages.length) fail("Theme background images are missing or not pinned to the immutable asset commit: " + missingThemeImages.join(", "));
+  else pass("All five photographic theme backgrounds use immutable image URLs.");
+  if (html.includes("/feature/theme-styles-backgrounds/")) {
+    fail("Theme backgrounds must not depend on a movable feature branch.");
+  } else pass("Theme backgrounds do not depend on a movable branch.");
 }
 
 if (!html.includes('fetch("./data/tests.json", { cache: "no-cache" })') || html.includes("data/tests.json?v=")) {
