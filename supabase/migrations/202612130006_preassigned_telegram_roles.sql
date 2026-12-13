@@ -1,7 +1,7 @@
 -- Preassign admin/moderator roles by phone, then claim only after Telegram contact sharing.
 create table if not exists public.preassigned_roles (
   id uuid primary key default gen_random_uuid(),
-  phone_e164 text not null unique check (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+  phone_e164 text not null unique check (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   role text not null check (role in ('admin','moderator')),
   status text not null default 'pending' check (status in ('pending','claimed','revoked')),
   created_by uuid not null references auth.users(id),
@@ -17,7 +17,7 @@ create index if not exists preassigned_roles_status_created_idx
 
 create table if not exists public.telegram_phone_verifications (
   telegram_id bigint primary key,
-  phone_e164 text not null check (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+  phone_e164 text not null check (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   verified_at timestamptz not null default now()
 );
 create index if not exists telegram_phone_verifications_phone_idx
