@@ -1529,6 +1529,25 @@
     .registration-footnote{max-width:430px;margin:12px auto 0;text-align:center;color:var(--theme-muted);font-size:10px;line-height:1.5}
     @media(max-height:760px){.registration-brand{margin-bottom:18px}.registration-visual{height:120px;margin:3px 0}.registration-orbit{width:108px;height:108px}.registration-person{width:86px;height:86px;font-size:50px}.registration-telegram{top:71px}.registration-benefits{gap:7px;margin:13px 4px}.registration-benefits span{width:31px;height:31px;flex-basis:31px}}
 
+
+    .guest-entry-card{margin:14px 18px 20px;padding:18px;border:1px solid var(--pill-inactive);border-radius:20px;background:var(--card-white);box-shadow:0 8px 24px rgba(20,30,50,.06)}
+    .guest-entry-card h3{margin:0 0 6px;font-size:17px;color:var(--text-main)}
+    .guest-entry-card p{margin:0 0 13px;color:var(--text-muted);font-size:13px;line-height:1.45}
+    .guest-code-row{display:flex;gap:8px}
+    .guest-code-row input,.guest-participant-form input{min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--pill-inactive);border-radius:12px;padding:13px 12px;background:var(--bg-cream);color:var(--text-main);font:inherit}
+    .guest-code-row button,.guest-primary-btn{border:0;border-radius:12px;padding:0 16px;background:linear-gradient(90deg,#FFD25A,#FF8E3C);color:#242424;font-weight:800;white-space:nowrap}
+    .guest-mode-link{display:block;margin:12px auto 0;border:0;background:transparent;color:var(--text-muted);font-weight:700;padding:10px}
+    .custom-test-overlay{position:fixed;inset:0;z-index:9999;background:var(--bg-cream);display:none;overflow:auto;padding:18px;box-sizing:border-box}
+    .custom-test-overlay.open{display:block}
+    .custom-test-panel{max-width:680px;margin:0 auto;padding:18px;border-radius:20px;background:var(--card-white);color:var(--text-main);box-shadow:0 12px 36px rgba(0,0,0,.12)}
+    .custom-test-panel h2{margin:0 0 8px;font-size:22px}
+    .custom-test-muted{color:var(--text-muted);font-size:13px;line-height:1.5}
+    .guest-participant-form{display:grid;gap:10px;margin-top:16px}
+    .custom-question{padding:16px 0;border-bottom:1px solid var(--pill-inactive)}
+    .custom-question strong{display:block;margin-bottom:12px;line-height:1.45}
+    .custom-answer{display:flex;gap:10px;align-items:flex-start;padding:11px;margin:7px 0;border:1px solid var(--pill-inactive);border-radius:12px}
+    .custom-answer input{margin-top:4px;accent-color:#FF9A45}
+    .custom-test-error{color:#c0392b;font-size:13px;margin-top:10px}
   </style>
 </head>
 <body>
@@ -1584,6 +1603,7 @@
       <div class="registration-account-card"><span class="registration-account-icon">◉</span><div><small>Твій профіль</small><strong id="registration-user-name">Профіль Telegram</strong><em id="registration-user-handle">Підтягнемо автоматично після входу</em></div></div>
       <div class="registration-benefits"><div><span>▥</span><p>Збереження результатів тестів</p></div><div><span>▤</span><p>Особиста та спільна бібліотека</p></div><div><span>✦</span><p>Навчальний прогрес і досягнення</p></div></div>
       <button id="btn-registration-continue" class="registration-cta" type="button">➤ <span>Продовжити через Telegram</span></button>
+      <button id="btn-continue-guest" class="guest-mode-link" type="button">Увійти як гість без реєстрації</button>
       <div id="registration-auth-status" class="registration-auth-status" aria-live="polite">Без пароля та зайвих анкет</div>
       <p class="registration-footnote">Твій Telegram-акаунт використовується для безпечного входу. Пароль створюється автоматично — вводити його не потрібно.</p>
     </section>
@@ -1598,7 +1618,14 @@
         </div>
         <button id="btn-open-profile" class="profile-entry" type="button" aria-label="Відкрити профіль" title="Профіль">👩🏻‍⚕️</button>
       </header>
-
+      <section class="guest-entry-card" aria-label="Вхід до тесту за кодом">
+        <h3>Є код тесту від викладача?</h3>
+        <p>Введи код, щоб відкрити тест. Гість зможе пройти його без Telegram.</p>
+        <div class="guest-code-row">
+          <input id="guest-test-code" type="text" maxlength="128" autocomplete="off" placeholder="Введи код тесту" aria-label="Код тесту">
+          <button id="btn-guest-test-code" type="button">Перейти</button>
+        </div>
+      </section>
       <section class="home-progress-card" aria-label="Навчальна статистика">
         <div class="home-progress-heading"><div><span class="home-eyebrow">ТВІЙ РЕЗУЛЬТАТ</span><h2>Навчальний прогрес</h2></div><span class="home-progress-icon">✦</span></div>
         <div class="home-progress-metrics">
@@ -1627,6 +1654,27 @@
         <button id="btn-open-library" class="home-nav-item" type="button"><span>▤</span><small>Бібліотека</small><i>Скоро</i></button>
         <button id="btn-nav-profile" class="home-nav-item" type="button"><span>◉</span><small>Профіль</small></button>
       </nav>
+    </section>
+
+
+    <section id="custom-test-overlay" class="custom-test-overlay" aria-modal="true" role="dialog" aria-label="Тест викладача">
+      <div class="custom-test-panel">
+        <button id="custom-test-close" type="button" aria-label="Закрити" style="float:right;border:0;background:transparent;font-size:24px;color:inherit">×</button>
+        <div id="custom-test-stage">
+          <h2 id="custom-test-title">Тест викладача</h2>
+          <p id="custom-test-description" class="custom-test-muted"></p>
+          <div id="custom-test-participant" class="guest-participant-form">
+            <label id="custom-test-name-label" class="custom-test-muted">Твоє ім’я (обов’язково)</label>
+            <input id="custom-test-name" maxlength="120" placeholder="Наприклад, Іван Петренко" autocomplete="name">
+            <label class="custom-test-muted">Група (необов’язково)</label>
+            <input id="custom-test-group" maxlength="120" placeholder="Наприклад, ФТБ26-02">
+            <button id="custom-test-start" class="guest-primary-btn" type="button" style="min-height:48px">Почати тест</button>
+          </div>
+          <div id="custom-test-questions" hidden></div>
+          <div id="custom-test-result" hidden></div>
+          <div id="custom-test-error" class="custom-test-error" role="alert"></div>
+        </div>
+      </div>
     </section>
 
     <!-- ==================== БАНК ЗАПИТАНЬ / ПОШУК ==================== -->
@@ -19858,7 +19906,7 @@
     window.addEventListener("medical-auth-ready", updateAdminEntry);
     // Зберігаємо Promise авторизації, щоб дії з головного екрана могли дочекатися її завершення.
     const telegramAuthPromise = initializeTelegramAuth();
-    telegramAuthPromise.finally(() => { updateAdminEntry(); updateRegistrationScreen(); });
+    telegramAuthPromise.finally(async () => { updateAdminEntry(); updateRegistrationScreen(); if (isGuestAccessMode() && supabaseClient) { try { await supabaseClient.auth.signOut(); window.medicalAuthState.status = "guest"; window.medicalAuthState.user = null; window.medicalAuthState.roles = []; } catch (_) {} } });
 
 
     const REGISTRATION_COMPLETE_KEY = "medical_registration_completed_v1";
@@ -20184,7 +20232,10 @@
 
     const QUIZ_PROGRESS_KEY = "med_quiz_progress_v1";
 
+    function isGuestAccessMode() { try { return window.medicalAccessMode === "guest" || localStorage.getItem("medical_access_mode_v1") === "guest"; } catch (_) { return window.medicalAccessMode === "guest"; } }
+
     function saveQuizProgress() {
+      if (isGuestAccessMode()) return;
       if (!state.questions.length) return;
       const snapshot = {
         version: 1,
@@ -20386,6 +20437,7 @@
     }
 
     function saveCompletedAttempt(correctCount, total, points) {
+      if (isGuestAccessMode()) return;
       const history = readHistory();
       const attempt = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2,8)}`,
@@ -20967,8 +21019,88 @@
         state.currentMistakeIndex === totalMistakes - 1 ? "До результатів" : "Наступна помилка";
     }
 
+
+    /* ==================== ТЕСТ ЗА КОДОМ ВИКЛАДАЧА ==================== */
+    const customTestFlow = { token:"", test:null, answers:[], startedAt:0, timer:null };
+    function openCustomTestOverlay(){document.getElementById("custom-test-overlay").classList.add("open");document.body.style.overflow="hidden";}
+    function closeCustomTestOverlay(){if(customTestFlow.timer)clearInterval(customTestFlow.timer);customTestFlow.timer=null;document.getElementById("custom-test-overlay").classList.remove("open");document.body.style.overflow="";}
+    function customTestError(message){document.getElementById("custom-test-error").textContent=message||"";}
+    async function loadCustomTestByCode(rawCode){
+      const token=String(rawCode||"").trim();if(!token){showToast("Введи код тесту");return;}
+      if(!supabaseClient){showToast("Зачекай, застосунок підключається");return;}
+      const button=document.getElementById("btn-guest-test-code");button.disabled=true;button.textContent="Шукаємо…";
+      try{
+        const {data,error}=await supabaseClient.rpc("get_published_test",{p_share_token:token});
+        if(error)throw error;
+        if(!data||!Array.isArray(data.questions)||!data.questions.length)throw new Error("Тест не знайдено, він не опублікований або доступ заборонений.");
+        customTestFlow.token=token;customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);
+        document.getElementById("custom-test-title").textContent=data.title||"Тест викладача";
+        document.getElementById("custom-test-description").textContent=data.description||"Вкажи ім’я перед початком. Результат буде передано викладачу.";
+        const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
+        document.getElementById("custom-test-name-label").textContent=signedIn?"Ім’я учасника (необов’язково)":"Твоє ім’я (обов’язково)";
+        document.getElementById("custom-test-name").required=!signedIn;
+        document.getElementById("custom-test-name").value=signedIn?(auth.user.user_metadata?.display_name||""):"";
+        document.getElementById("custom-test-group").value="";
+        document.getElementById("custom-test-participant").hidden=false;
+        document.getElementById("custom-test-questions").hidden=true;
+        document.getElementById("custom-test-result").hidden=true;customTestError("");openCustomTestOverlay();
+      }catch(error){showToast(error?.message||"Не вдалося відкрити тест");}
+      finally{button.disabled=false;button.textContent="Перейти";}
+    }
+    function startCustomTest(){
+      const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
+      const name=document.getElementById("custom-test-name").value.trim(),group=document.getElementById("custom-test-group").value.trim();
+      if(!signedIn&&!name){customTestError("Вкажи ім’я, щоб викладач міг ідентифікувати результат.");return;}
+      if(name.length>120||group.length>120){customTestError("Ім’я та група мають містити не більше 120 символів.");return;}
+      customTestFlow.participantName=name;customTestFlow.participantGroup=group;customTestFlow.answers=Array(customTestFlow.test.questions.length).fill(null);customTestFlow.startedAt=Date.now();
+      document.getElementById("custom-test-participant").hidden=true;document.getElementById("custom-test-questions").hidden=false;renderCustomTestQuestions();
+    }
+    function renderCustomTestQuestions(){
+      const wrap=document.getElementById("custom-test-questions");wrap.innerHTML="";
+      const timer=document.createElement("p");timer.className="custom-test-muted";wrap.appendChild(timer);
+      const update=()=>{timer.textContent="Час проходження: "+formatTime(Math.floor((Date.now()-customTestFlow.startedAt)/1000));};
+      if(customTestFlow.timer)clearInterval(customTestFlow.timer);update();customTestFlow.timer=setInterval(update,1000);
+      customTestFlow.test.questions.forEach((q,qi)=>{
+        const block=document.createElement("div");block.className="custom-question";
+        const title=document.createElement("strong");title.textContent=(qi+1)+". "+String(q.prompt||"Запитання");block.appendChild(title);
+        (q.options||[]).forEach((option,oi)=>{
+          const label=document.createElement("label");label.className="custom-answer";
+          const radio=document.createElement("input");radio.type="radio";radio.name="custom-q-"+qi;radio.value=String(oi);radio.checked=customTestFlow.answers[qi]===oi;
+          radio.addEventListener("change",()=>{customTestFlow.answers[qi]=oi;});
+          const text=document.createElement("span");text.textContent=String(option);label.append(radio,text);block.appendChild(label);
+        });wrap.appendChild(block);
+      });
+      const submit=document.createElement("button");submit.type="button";submit.className="guest-primary-btn";submit.style.cssText="width:100%;min-height:48px;margin-top:16px";submit.textContent="Завершити та надіслати результат";submit.addEventListener("click",submitCustomTest);wrap.appendChild(submit);
+    }
+    async function submitCustomTest(){
+      const button=document.querySelector("#custom-test-questions button");button.disabled=true;button.textContent="Надсилаємо результат…";
+      if(customTestFlow.timer)clearInterval(customTestFlow.timer);
+      const elapsed=Math.max(0,Math.floor((Date.now()-customTestFlow.startedAt)/1000)),auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
+      try{
+        const payload={share_token:customTestFlow.token,answers:customTestFlow.answers.map((selected_index,question_index)=>({question_index,selected_index})),elapsed_seconds:elapsed};
+        if(!signedIn){payload.guest_name=customTestFlow.participantName;payload.guest_group=customTestFlow.participantGroup;}
+        const {data,error}=await supabaseClient.functions.invoke("submit-test-attempt",{body:payload});if(error)throw error;if(!data?.attempt)throw new Error("Сервер не повернув результат");
+        const attempt=data.attempt,result=document.getElementById("custom-test-result");document.getElementById("custom-test-questions").hidden=true;result.hidden=false;result.innerHTML="";
+        const title=document.createElement("h2");title.textContent="Тест завершено!";
+        const score=document.createElement("p");score.style.cssText="font-size:30px;font-weight:800;margin:14px 0";score.textContent=Math.round(Number(attempt.score_percent))+"%";
+        const detail=document.createElement("p");detail.className="custom-test-muted";detail.textContent=attempt.correct_count+" із "+attempt.total_count+" правильних · "+formatTime(attempt.elapsed_seconds);
+        const note=document.createElement("p");note.className="custom-test-muted";note.textContent="Результат надіслано викладачу. Він не додається до особистої статистики в гостьовому режимі.";
+        const close=document.createElement("button");close.type="button";close.className="guest-primary-btn";close.style.cssText="width:100%;min-height:48px";close.textContent="Готово";close.addEventListener("click",closeCustomTestOverlay);
+        result.append(title,score,detail,note,close);customTestError("");
+      }catch(error){customTestError(error?.message||"Не вдалося надіслати результат. Спробуй ще раз.");button.disabled=false;button.textContent="Повторити надсилання";}
+    }
+
     /* Прив'язка всіх кнопок навігації */
     document.getElementById("btn-registration-continue").addEventListener("click", completeRegistration);
+    document.getElementById("btn-continue-guest").addEventListener("click",()=>{
+      try{localStorage.setItem("medical_access_mode_v1","guest");localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1");}catch(_){}
+      window.medicalAccessMode="guest";if(supabaseClient){try{await supabaseClient.auth.signOut();}catch(_){}}window.medicalAuthState.status="guest";window.medicalAuthState.user=null;window.medicalAuthState.roles=[];showToast("Ви увійшли як гість");switchScreen("screen-home");
+    });
+    document.getElementById("btn-guest-test-code").addEventListener("click",()=>loadCustomTestByCode(document.getElementById("guest-test-code").value));
+    document.getElementById("guest-test-code").addEventListener("keydown",event=>{if(event.key==="Enter")loadCustomTestByCode(event.target.value);});
+    document.getElementById("custom-test-start").addEventListener("click",startCustomTest);
+    document.getElementById("custom-test-close").addEventListener("click",closeCustomTestOverlay);
+
     document.getElementById("btn-open-library").addEventListener("click", () => {
       haptic("light"); openLibrary("shared");
     });
@@ -21163,6 +21295,19 @@
 
     try { if(localStorage.getItem(REGISTRATION_COMPLETE_KEY)==="1") switchScreen("screen-home"); } catch(_) {}
     updateRegistrationScreen();
+
+    // Посилання викладача може одразу відкрити тест: ?test=<share_token> або ?share=<share_token>.
+    telegramAuthPromise.then(() => {
+      const params = new URLSearchParams(window.location.search);
+      const linkedTest = params.get("test") || params.get("share");
+      if (!linkedTest) return;
+      if (window.medicalAuthState?.status !== "authenticated") {
+        window.medicalAccessMode = "guest";
+        try { localStorage.setItem("medical_access_mode_v1", "guest"); localStorage.setItem(REGISTRATION_COMPLETE_KEY, "1"); } catch (_) {}
+      }
+      switchScreen("screen-home");
+      loadCustomTestByCode(linkedTest);
+    });
 
     /* Перший рендер головного меню */
     renderHomeMenu();
