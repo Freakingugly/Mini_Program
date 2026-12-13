@@ -1,0 +1,181 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+const root = process.cwd();
+const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const failures = [];
+const pass = (message) => console.log("PASS", message);
+const fail = (message) => failures.push(message);
+
+// Parse every inline browser script without executing application code.
+const inlineScripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  .filter(([, attrs, body]) => !/\bsrc\s*=/.test(attrs) && body.trim());
+if (!inlineScripts.length) fail("No inline JavaScript was found.");
+else {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "mini-program-check-"));
+  try {
+    inlineScripts.forEach(([, , body], index) => {
+      const file = path.join(tempDir, "inline-" + (index + 1) + ".js");
+      fs.writeFileSync(file, body);
+      const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8", maxBuffer: 20 * 1024 * 1024 });
+      if (result.status !== 0) fail("Inline script " + (index + 1) + " has a syntax error: " + (result.stderr || result.stdout));
+    });
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+  if (!failures.length) pass("JavaScript syntax is valid (" + inlineScripts.length + " inline scripts).");
+}
+
+// Check actual HTML markup, excluding script/style text that may contain template IDs.
+const markup = html
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+  .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+const ids = [...markup.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map((match) => match[1]);
+const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
+if (duplicateIds.length) fail("Duplicate HTML IDs: " + duplicateIds.join(", "));
+else pass("HTML IDs are unique (" + ids.length + " IDs).");
+
+const requiredIds = [
+  "screen-registration", "screen-home", "screen-profile", "screen-library",
+  "screen-favorites", "screen-teacher", "btn-registration-continue",
+  "btn-login-teacher", "btn-continue-guest", "btn-nav-home",
+  "btn-nav-profile", "btn-nav-teacher",
+];
+const missingIds = requiredIds.filter((id) => !ids.includes(id));
+if (missingIds.length) fail("Required application elements are missing: " + missingIds.join(", "));
+else pass("Required screens and navigation controls exist.");
+
+// Guard against regressions in screen navigation and exposed secrets.
+const switcher = html.match(/function switchScreen\(screenId\)\s*\{([\s\S]*?)\n    \}/);
+if (!switcher || !/style\.removeProperty\(["']display["']\)/.test(switcher[1])) {
+  fail("Screen navigation must clear inline display styles before activating a screen.");
+} else pass("Screen navigation clears conflicting inline display styles.");
+
+const baseNavStart = html.indexOf(".home-bottom-nav {");
+const baseNavEnd = html.indexOf("}", baseNavStart);
+const baseNavRule = baseNavStart >= 0 ? html.slice(baseNavStart, baseNavEnd) : "";
+const teacherNavStart = html.indexOf(".home-bottom-nav.has-teacher {");
+const teacherNavEnd = html.indexOf("}", teacherNavStart);
+const teacherNavRule = teacherNavStart >= 0 ? html.slice(teacherNavStart, teacherNavEnd) : "";
+if (!baseNavRule.includes("grid-template-columns:repeat(4,")) fail("The standard bottom navigation must have four columns.");
+else pass("Standard bottom navigation has four columns.");
+if (!teacherNavRule.includes("repeat(5,")) fail("Teacher bottom navigation must have five columns.");
+else pass("Teacher bottom navigation has five columns.");
+
+const refreshStart = html.indexOf("async function refresh(){");
+const refreshEnd = html.indexOf("\n}", refreshStart);
+const teacherRefresh = refreshStart >= 0 && refreshEnd > refreshStart ? html.slice(refreshStart, refreshEnd) : "";
+if (!teacherRefresh.includes("const approvedTeacher=authenticated&&") ||
+    !teacherRefresh.includes('$("teacher-dashboard").hidden=!approvedTeacher;') ||
+    !teacherRefresh.includes("setTeacherNav(approvedTeacher||(authenticated&&teacherMode));")) {
+  fail("Teacher applicants must not receive the approved teacher dashboard.");
+} else pass("Teacher application and approved dashboard access are separated.");
+
+const guestStart = html.indexOf('getElementById("btn-continue-guest")');
+const guestEnd = html.indexOf("\n    });", guestStart);
+const guestHandler = guestStart >= 0 && guestEnd > guestStart ? html.slice(guestStart, guestEnd) : "";
+const registrationStart = html.indexOf("async function completeRegistration(){");
+const registrationEnd = html.indexOf("\n    function switchScreen", registrationStart);
+const registrationBlock = registrationStart >= 0 && registrationEnd > registrationStart ? html.slice(registrationStart, registrationEnd) : "";
+if (!guestHandler.includes('localStorage.setItem(MANUAL_LOGOUT_KEY,"1")') ||
+    !guestHandler.includes('localStorage.setItem("medical_access_mode_v1","guest")')) {
+  fail("Guest mode must persist across Mini App reloads.");
+} else pass("Guest mode persists across reloads.");
+if (!registrationBlock.includes('localStorage.removeItem("medical_access_mode_v1")') ||
+    !registrationBlock.includes("window.medicalAccessMode=null")) {
+  fail("Telegram login must clear stale guest mode before using the account.");
+} else pass("Telegram login clears stale guest mode.");
+
+if (html.includes("SUPABASE_SERVICE_ROLE_KEY") || html.includes("TELEGRAM_BOT_TOKEN")) {
+  fail("A server-only secret name appears in the browser application.");
+} else pass("No server-only secret names are exposed in index.html.");
+
+// Verify theme picker options map to actual theme styles.
+const themeMatch = html.match(/const APP_THEMES\s*=\s*\[([^\]]+)\]/);
+if (!themeMatch) fail("APP_THEMES list was not found.");
+else {
+  const themes = [...themeMatch[1].matchAll(/["']([a-z0-9_-]+)["']/g)].map((match) => match[1]);
+  const missingThemes = themes.filter((theme) => !html.includes('data-app-theme="' + theme + '"'));
+  if (missingThemes.length) fail("Theme styles are missing for: " + missingThemes.join(", "));
+  else pass("Theme options have matching CSS selectors (" + themes.join(", ") + ").");
+}
+
+if (!html.includes('fetch("./data/tests.json", { cache: "no-cache" })') || html.includes("data/tests.json?v=")) {
+  fail("The shared question bank should use browser revalidation instead of forced no-store downloads.");
+} else pass("The shared question bank uses cache revalidation.");
+
+const bank = JSON.parse(fs.readFileSync(path.join(root, "data/tests.json"), "utf8"));
+const bankSubjects = ["anatomy", "pharmacology", "biochemistry", "physiology", "pathology", "microbiology", "therapy", "surgery"];
+const bankLevels = ["basic", "medium", "clinical", "mix"];
+let invalidQuestions = 0;
+let duplicateQuestions = 0;
+let missingExplanations = 0;
+for (const subject of bankSubjects) {
+  for (const level of bankLevels) {
+    const questions = bank?.[subject]?.[level];
+    if (!Array.isArray(questions) || questions.length !== 50) {
+      invalidQuestions++;
+      continue;
+    }
+    const seen = new Set();
+    for (const question of questions) {
+      if (typeof question?.question !== "string" || !question.question.trim() ||
+          !Array.isArray(question.options) || question.options.length < 2 ||
+          question.options.some((option) => typeof option !== "string" || !option.trim()) ||
+          !Number.isInteger(question.correctIndex) || question.correctIndex < 0 ||
+          question.correctIndex >= question.options.length) invalidQuestions++;
+      if (!question?.explanation || !String(question.explanation).trim()) missingExplanations++;
+      const normalized = String(question?.question || "").trim().toLocaleLowerCase("uk");
+      if (seen.has(normalized)) duplicateQuestions++;
+      seen.add(normalized);
+    }
+  }
+}
+if (invalidQuestions) fail("The shared question bank contains " + invalidQuestions + " invalid entries or incomplete sets.");
+else pass("The shared question bank contains 50 structurally valid questions per subject and level.");
+if (duplicateQuestions) fail("The shared question bank contains " + duplicateQuestions + " duplicate question texts.");
+else pass("No duplicate question texts were found within test sets.");
+if (missingExplanations) fail("The shared question bank contains " + missingExplanations + " questions without explanations.");
+else pass("Every question has an explanation.");
+
+const supabaseConfig = fs.readFileSync(path.join(root, "supabase/config.toml"), "utf8");
+const deployWorkflow = fs.readFileSync(path.join(root, ".github/workflows/deploy-telegram-auth.yml"), "utf8");
+if (!supabaseConfig.includes("[functions.submit-test-attempt]\nverify_jwt = false") ||
+    !deployWorkflow.includes("functions deploy submit-test-attempt") ||
+    !deployWorkflow.includes("functions deploy telegram-auth --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes") ||
+    !deployWorkflow.includes("--no-verify-jwt")) {
+  fail("Guest test submission must be deployed with gateway JWT verification disabled.");
+} else pass("Guest test submission deployment settings are present.");
+
+const libraryMigration = fs.readFileSync(path.join(root, "supabase/migrations/202612130002_enforce_active_user_library_access.sql"), "utf8");
+const requiredPolicies = [
+  "library documents readable by audience",
+  "admins add shared or users add personal documents",
+  "admins or owners update library documents",
+  "admins or owners delete library documents",
+  "library files readable by audience",
+  "admins upload shared or users upload personal files",
+  "admins or owners update library files",
+  "admins or owners delete library files",
+];
+const missingPolicies = requiredPolicies.filter((policy) => !libraryMigration.includes(policy));
+const activeChecks = libraryMigration.split("public.is_active_user()").length - 1;
+if (missingPolicies.length || activeChecks < 10) {
+  fail("The library security migration is missing active-user checks or policies.");
+} else pass("Library access policies require an active account.");
+
+for (const file of ["supabase/functions/teacher-role/index.ts", "supabase/functions/teacher-tests/index.ts"]) {
+  const source = fs.readFileSync(path.join(root, file), "utf8");
+  if (!source.includes('replace(/^Bearer\\s+/i,"").trim()')) {
+    fail(file + " does not normalize the Authorization Bearer token correctly.");
+  } else pass(file + ": Bearer token parsing is valid.");
+}
+
+if (failures.length) {
+  for (const failure of failures) console.error("FAIL", failure);
+  process.exitCode = 1;
+} else {
+  console.log("All application smoke checks passed.");
+}
