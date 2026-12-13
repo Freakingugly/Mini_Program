@@ -180,6 +180,40 @@ if (failures.length) {
   console.log("All application smoke checks passed.");
 }
 
+
+const moderationMigration = fs.readFileSync(path.join(root, "supabase/migrations/202612130005_admin_moderation_system.sql"), "utf8");
+const moderationFunction = fs.readFileSync(path.join(root, "supabase/functions/moderation-admin/index.ts"), "utf8");
+const moderationRequirements = [
+  "create table if not exists public.moderation_cases",
+  "moderation_status",
+  "alter table public.moderation_cases enable row level security",
+  "revoke all on public.moderation_cases from anon, authenticated",
+  "guard_profile_status",
+];
+if (moderationRequirements.some((item) => !moderationMigration.includes(item))) {
+  fail("Administration/moderation migration is missing required schema or security controls.");
+} else pass("Administration/moderation migration includes protected reports and test moderation fields.");
+const moderationActions = ["list_users", "set_role", "set_status", "report", "list_cases", "update_case", "list_tests", "moderate_test", "list_audit"];
+if (moderationActions.some((action) => !moderationFunction.includes('action === "' + action + '"'))) {
+  fail("The moderation Edge Function is missing one or more required actions.");
+} else pass("Moderation Edge Function exposes the required server-validated actions.");
+if (!moderationFunction.includes('roles.includes("admin")') ||
+    !moderationFunction.includes('roles.includes("moderator")') ||
+    !moderationFunction.includes("last administrator role cannot be removed") ||
+    !moderationFunction.includes("Moderators cannot suspend administrators or moderators")) {
+  fail("Role hierarchy or administrator-protection checks are missing.");
+} else pass("Role hierarchy and administrator-protection checks are present.");
+if (!supabaseConfig.includes("[functions.moderation-admin]\\nverify_jwt = false") ||
+    !deployWorkflow.includes("supabase functions deploy moderation-admin --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes")) {
+  fail("The moderation Edge Function is missing from Supabase configuration or deployment.");
+} else pass("Moderation Edge Function is configured and included in deployment.");
+if (!html.includes('id="btn-admin-moderation"') ||
+    !html.includes("window.medicalOpenAdminUsers") ||
+    !html.includes("window.medicalOpenModeration") ||
+    html.includes("Керування користувачами додамо окремим етапом")) {
+  fail("The administrator user-management or moderation interface is missing.");
+} else pass("Administrator user-management and moderation interfaces replace the placeholder.");
+
 const learningMigration = fs.readFileSync(path.join(root, "supabase/migrations/202612130003_learning_sync.sql"), "utf8");
 const learningRequirements = [
   "create table if not exists public.quiz_attempts",
