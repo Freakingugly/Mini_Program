@@ -1937,7 +1937,7 @@
 
       <section class="teacher-section profile-data-reset-section">
         <h3>Керування даними</h3>
-        <p class="teacher-muted">Повне скидання видалить усю вашу статистику, історію проходжень, бали, незавершений прогрес і статистику спроб створених тестів. Створені тести буде очищено та знято з публікації. Цю дію неможливо скасувати.</p>
+        <p class="teacher-muted">Скидання видалить лише вашу особисту статистику, історію проходжень, бали та незавершений прогрес. Ваші створені тести, запитання, публікація та результати учасників залишаться без змін.</p>
         <button id="btn-reset-all-data" class="teacher-danger" type="button">Очистити всю статистику</button>
         <div id="profile-data-reset-status" class="teacher-muted" aria-live="polite"></div>
       </section>
@@ -21350,7 +21350,7 @@
       const button = document.getElementById("btn-reset-all-data");
       const status = document.getElementById("profile-data-reset-status");
       if (!button || button.disabled) return;
-      if (!window.confirm("Повністю очистити всю вашу статистику, історію проходжень, бали, незавершений прогрес і статистику спроб створених тестів? Усі створені тести також буде очищено та знято з публікації. Цю дію неможливо скасувати.")) return;
+      if (!window.confirm("Очистити вашу особисту статистику, історію проходжень, бали та незавершений прогрес? Створені вами тести, запитання, публікація та результати учасників залишаться без змін.")) return;
       button.disabled = true;
       const originalText = button.textContent;
       button.textContent = "Очищення даних…";
@@ -21376,7 +21376,7 @@
         updateResumeButton();
         renderHomeMenu();
         renderProfile();
-        const successText = "Усю статистику та історію очищено. Створені тести скинуто.";
+        const successText = "Особисту статистику, історію та прогрес очищено. Ваші створені тести залишилися без змін.";
         if (status) status.textContent = successText;
         showToast(successText);
       } catch (error) {
