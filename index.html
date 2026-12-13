@@ -1662,6 +1662,7 @@
       <button id="btn-open-library" class="home-nav-item" type="button" aria-label="Бібліотека"><span>▤</span><small>Бібліотека</small></button>
       <button id="btn-nav-favorites" class="home-nav-item" type="button" aria-label="Обране"><span>☆</span><small>Обране</small></button>
       <button id="btn-nav-profile" class="home-nav-item" type="button" aria-label="Профіль"><span>◉</span><small>Профіль</small></button>
+      <button id="btn-nav-teacher" class="home-nav-item" type="button" aria-label="Викладачам" hidden><span>🎓</span><small>Викладачам</small></button>
     </nav>
 
     <section id="custom-test-overlay" class="custom-test-overlay" aria-modal="true" role="dialog" aria-label="Тест викладача">
@@ -21444,6 +21445,8 @@
     html[data-app-theme="luxury"] body[data-current-screen="screen-profile"] .home-bottom-nav,
     html[data-app-theme="luxury"] body[data-current-screen="screen-library"] .home-bottom-nav,
     html[data-app-theme="luxury"] body[data-current-screen="screen-favorites"] .home-bottom-nav { display:grid; }
+    html[data-app-theme="luxury"] .home-bottom-nav.has-teacher { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    html[data-app-theme="luxury"] .home-nav-item[hidden] { display:none !important; }
     html[data-app-theme="luxury"] .home-nav-item { min-width:0;gap:3px;color:#9e988b;border-radius:15px; }
     html[data-app-theme="luxury"] .home-nav-item>span { font-size:21px;color:inherit; }
     html[data-app-theme="luxury"] .home-nav-item small { font-size:9px;white-space:nowrap; }
@@ -21526,8 +21529,10 @@ const $=id=>document.getElementById(id), esc=v=>String(v==null?"":v).replace(/[&
 const auth=()=>window.medicalAuthState||{}, sb=()=>window.medicalSupabase;
 function toast(m){if(typeof showToast==="function")showToast(m);else alert(m);}
 async function api(fn,body){if(!sb())throw Error("З'єднання із Supabase ще не готове.");const r=await sb().functions.invoke(fn,{body:body});if(r.error)throw Error(r.data&&r.data.error||r.error.message);if(r.data&&r.data.error)throw Error(r.data.error);return r.data||{};}
-const profile=$("screen-profile");
-if(profile){const card=document.createElement("button");card.type="button";card.className="teacher-feature-card";card.id="teacher-profile-entry";card.innerHTML='<span class="tf-icon">🎓</span><span><strong>Викладачам</strong><small id="teacher-profile-status">Подати заявку або відкрити кабінет викладача</small></span>';const theme=profile.querySelector(".theme-picker");profile.insertBefore(card,theme||null);}
+const nav=$("btn-nav-teacher")?.closest(".home-bottom-nav");
+const teacherNav=$("btn-nav-teacher");
+function setTeacherNav(visible){if(teacherNav)teacherNav.hidden=!visible;if(nav)nav.classList.toggle("has-teacher",!!visible);}
+setTeacherNav(false);
 const admin=$("screen-admin");
 if(admin){const sec=document.createElement("section");sec.className="teacher-section";sec.id="teacher-admin-requests";sec.innerHTML='<h3>🎓 Заявки на роль викладача</h3><div id="teacher-admin-list" class="teacher-muted">Завантаження…</div>';const intro=admin.querySelector(".admin-panel-intro");if(intro)intro.insertAdjacentElement("afterend",sec);else admin.appendChild(sec);}
 const screen=document.createElement("section");screen.id="screen-teacher";screen.className="screen";
@@ -21537,8 +21542,8 @@ let qid=0;
 function addQuestion(){if(qid>=100)return;const n=qid++,el=document.createElement("div");el.className="teacher-question";el.dataset.q=n;let html='<strong>Запитання '+(n+1)+'</strong><input class="teacher-field tq-prompt" maxlength="2000" placeholder="Текст запитання"><div class="teacher-muted">Позначте правильну відповідь</div>';for(let i=0;i<4;i++)html+='<label><input type="radio" name="correct-'+n+'" value="'+i+'" '+(i===0?"checked":"")+'> Правильний варіант '+(i+1)+'</label><input type="text" class="tq-option" maxlength="500" placeholder="Варіант '+(i+1)+'">';html+='<button class="teacher-danger tq-remove" type="button">Видалити</button>';el.innerHTML=html;$("teacher-question-list").appendChild(el);}
 function collect(){return Array.from(document.querySelectorAll("#teacher-question-list .teacher-question")).map(el=>({prompt:el.querySelector(".tq-prompt").value.trim(),options:Array.from(el.querySelectorAll(".tq-option")).map(x=>x.value.trim()),correct_index:Number((el.querySelector("input[type=radio]:checked")||{}).value||0)}));}
 async function loadTests(){const d=await api("teacher-tests",{action:"list"}),box=$("teacher-tests-list");box.innerHTML="";if(!d.tests||!d.tests.length){box.textContent="Поки що тестів немає.";return;}d.tests.forEach(t=>{const row=document.createElement("div");row.className="teacher-test-row";row.innerHTML='<strong>'+esc(t.title)+'</strong><div class="teacher-muted">'+(t.is_published?"Опублікований":"Чернетка")+'</div><button class="teacher-secondary" data-pub="'+esc(t.id)+'" data-value="'+(!t.is_published)+'">'+(t.is_published?"Зняти з публікації":"Опублікувати")+'</button><button class="teacher-secondary" data-res="'+esc(t.id)+'">Результати</button><button class="teacher-secondary" data-copy="'+esc(t.share_token)+'">Копіювати посилання</button><div id="res-'+esc(t.id)+'"></div>';box.appendChild(row);});}
-async function refresh(){if(auth().status!=="authenticated"){$("teacher-profile-status").textContent="Увійдіть через Telegram, щоб подати заявку.";return;}try{const d=await api("teacher-role",{action:"my_status"}),teacher=d.is_teacher||auth().roles&&auth().roles.includes("admin");$("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;if(teacher){$("teacher-profile-status").textContent="Відкрити кабінет викладача";await loadTests();}else{const st=d.request&&d.request.status;$("teacher-apply-status").textContent=st==="pending"?"Заявка очікує розгляду":st==="rejected"?"Заявку відхилено. Можна подати повторно.":"Заявку ще не подано.";$("teacher-apply-btn").disabled=st==="pending";$("teacher-apply-btn").textContent=st==="pending"?"Заявку подано":"Подати заявку";$("teacher-profile-status").textContent=$("teacher-apply-status").textContent;}}catch(e){$("teacher-apply-status").textContent=e.message;}}
-$("teacher-profile-entry").addEventListener("click",()=>{if(auth().status!=="authenticated"){toast("Увійдіть через Telegram.");return;}switchScreen("screen-teacher");refresh();});
+async function refresh(){if(auth().status!=="authenticated"){setTeacherNav(false);return;}try{const d=await api("teacher-role",{action:"my_status"}),teacher=!!(d.is_teacher||(auth().roles&&auth().roles.includes("admin")));setTeacherNav(teacher);$("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;if(teacher){await loadTests();}}catch(e){setTeacherNav(false);$("teacher-apply-status").textContent=e.message;}}
+teacherNav?.addEventListener("click",()=>{if(auth().status!=="authenticated"){toast("Увійдіть через Telegram.");return;}switchScreen("screen-teacher");refresh();});
 window.addEventListener("medical-teacher-login-requested",()=>{refresh();});
 $("teacher-back").addEventListener("click",()=>switchScreen("screen-profile"));
 $("teacher-add-question").addEventListener("click",addQuestion);addQuestion();
