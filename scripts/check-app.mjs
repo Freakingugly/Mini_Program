@@ -203,7 +203,7 @@ if (!moderationFunction.includes('roles.includes("admin")') ||
     !moderationFunction.includes("Moderators cannot suspend administrators or moderators")) {
   fail("Role hierarchy or administrator-protection checks are missing.");
 } else pass("Role hierarchy and administrator-protection checks are present.");
-if (!supabaseConfig.includes("[functions.moderation-admin]\\nverify_jwt = false") ||
+if (!supabaseConfig.includes("[functions.moderation-admin]\nverify_jwt = false") ||
     !deployWorkflow.includes("supabase functions deploy moderation-admin --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes")) {
   fail("The moderation Edge Function is missing from Supabase configuration or deployment.");
 } else pass("Moderation Edge Function is configured and included in deployment.");
