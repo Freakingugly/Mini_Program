@@ -20346,7 +20346,7 @@
     function isGuestAccessMode() { try { return window.medicalAccessMode === "guest" || localStorage.getItem("medical_access_mode_v1") === "guest"; } catch (_) { return window.medicalAccessMode === "guest"; } }
 
     function saveQuizProgress() {
-      if (isGuestAccessMode()) return;
+      // Прогрес незавершеного тесту зберігаємо і для гостей локально на цьому пристрої.
       if (!state.questions.length) return;
       const snapshot = {
         version: 1,
