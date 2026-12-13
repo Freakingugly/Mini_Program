@@ -63,3 +63,37 @@ begin
   return new;
 end;
 $$;
+
+-- A moderated test must never be delivered to students, even if an old client
+-- or another server path accidentally attempts to publish it again.
+create or replace function public.get_published_test(p_share_token text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'id', t.id,
+    'title', t.title,
+    'description', t.description,
+    'time_limit_seconds', t.time_limit_seconds,
+    'questions', coalesce((
+      select jsonb_agg(
+        jsonb_build_object(
+          'prompt', q.value->'prompt',
+          'options', q.value->'options'
+        ) order by q.ordinality
+      )
+      from jsonb_array_elements(t.questions) with ordinality as q(value, ordinality)
+    ), '[]'::jsonb)
+  )
+  from public.custom_tests t
+  where t.share_token = p_share_token
+    and t.is_published = true
+    and t.moderation_status = 'active'
+    and ((auth.uid() is null and t.allow_guest = true)
+      or (auth.uid() is not null and t.allow_account = true));
+$$;
+revoke all on function public.get_published_test(text) from public;
+grant execute on function public.get_published_test(text) to anon, authenticated;
