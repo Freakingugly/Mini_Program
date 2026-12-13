@@ -19906,7 +19906,7 @@
     window.addEventListener("medical-auth-ready", updateAdminEntry);
     // Зберігаємо Promise авторизації, щоб дії з головного екрана могли дочекатися її завершення.
     const telegramAuthPromise = initializeTelegramAuth();
-    telegramAuthPromise.finally(() => { updateAdminEntry(); updateRegistrationScreen(); });
+    telegramAuthPromise.finally(async () => { updateAdminEntry(); updateRegistrationScreen(); if (isGuestAccessMode() && supabaseClient) { try { await supabaseClient.auth.signOut(); window.medicalAuthState.status = "guest"; window.medicalAuthState.user = null; window.medicalAuthState.roles = []; } catch (_) {} } });
 
 
     const REGISTRATION_COMPLETE_KEY = "medical_registration_completed_v1";
@@ -20232,7 +20232,10 @@
 
     const QUIZ_PROGRESS_KEY = "med_quiz_progress_v1";
 
+    function isGuestAccessMode() { try { return window.medicalAccessMode === "guest" || localStorage.getItem("medical_access_mode_v1") === "guest"; } catch (_) { return window.medicalAccessMode === "guest"; } }
+
     function saveQuizProgress() {
+      if (isGuestAccessMode()) return;
       if (!state.questions.length) return;
       const snapshot = {
         version: 1,
@@ -20434,6 +20437,7 @@
     }
 
     function saveCompletedAttempt(correctCount, total, points) {
+      if (isGuestAccessMode()) return;
       const history = readHistory();
       const attempt = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2,8)}`,
@@ -21032,7 +21036,7 @@
         customTestFlow.token=token;customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);
         document.getElementById("custom-test-title").textContent=data.title||"Тест викладача";
         document.getElementById("custom-test-description").textContent=data.description||"Вкажи ім’я перед початком. Результат буде передано викладачу.";
-        const auth=window.medicalAuthState||{},signedIn=auth.status==="authenticated"&&!!auth.user?.id;
+        const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
         document.getElementById("custom-test-name-label").textContent=signedIn?"Ім’я учасника (необов’язково)":"Твоє ім’я (обов’язково)";
         document.getElementById("custom-test-name").required=!signedIn;
         document.getElementById("custom-test-name").value=signedIn?(auth.user.user_metadata?.display_name||""):"";
@@ -21044,7 +21048,7 @@
       finally{button.disabled=false;button.textContent="Перейти";}
     }
     function startCustomTest(){
-      const auth=window.medicalAuthState||{},signedIn=auth.status==="authenticated"&&!!auth.user?.id;
+      const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
       const name=document.getElementById("custom-test-name").value.trim(),group=document.getElementById("custom-test-group").value.trim();
       if(!signedIn&&!name){customTestError("Вкажи ім’я, щоб викладач міг ідентифікувати результат.");return;}
       if(name.length>120||group.length>120){customTestError("Ім’я та група мають містити не більше 120 символів.");return;}
@@ -21071,7 +21075,7 @@
     async function submitCustomTest(){
       const button=document.querySelector("#custom-test-questions button");button.disabled=true;button.textContent="Надсилаємо результат…";
       if(customTestFlow.timer)clearInterval(customTestFlow.timer);
-      const elapsed=Math.max(0,Math.floor((Date.now()-customTestFlow.startedAt)/1000)),auth=window.medicalAuthState||{},signedIn=auth.status==="authenticated"&&!!auth.user?.id;
+      const elapsed=Math.max(0,Math.floor((Date.now()-customTestFlow.startedAt)/1000)),auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
       try{
         const payload={share_token:customTestFlow.token,answers:customTestFlow.answers.map((selected_index,question_index)=>({question_index,selected_index})),elapsed_seconds:elapsed};
         if(!signedIn){payload.guest_name=customTestFlow.participantName;payload.guest_group=customTestFlow.participantGroup;}
@@ -21090,7 +21094,7 @@
     document.getElementById("btn-registration-continue").addEventListener("click", completeRegistration);
     document.getElementById("btn-continue-guest").addEventListener("click",()=>{
       try{localStorage.setItem("medical_access_mode_v1","guest");localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1");}catch(_){}
-      window.medicalAccessMode="guest";showToast("Ви увійшли як гість");switchScreen("screen-home");
+      window.medicalAccessMode="guest";if(supabaseClient){try{await supabaseClient.auth.signOut();}catch(_){}}window.medicalAuthState.status="guest";window.medicalAuthState.user=null;window.medicalAuthState.roles=[];showToast("Ви увійшли як гість");switchScreen("screen-home");
     });
     document.getElementById("btn-guest-test-code").addEventListener("click",()=>loadCustomTestByCode(document.getElementById("guest-test-code").value));
     document.getElementById("guest-test-code").addEventListener("keydown",event=>{if(event.key==="Enter")loadCustomTestByCode(event.target.value);});
