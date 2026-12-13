@@ -1934,6 +1934,12 @@
         <span class="admin-entry-copy"><strong>Адмін-панель</strong><small>Керування бібліотекою та користувачами</small></span>
         <span class="admin-entry-arrow">›</span>
       </button>
+      <section class="teacher-section" id="telegram-contact-verification-section">
+        <h3>Підтвердження номера телефону</h3>
+        <p class="teacher-muted">Якщо адміністратор заздалегідь призначив роль на ваш номер, підтвердіть контакт через Telegram. Номер передається лише після вашої згоди.</p>
+        <button id="btn-share-telegram-contact" class="teacher-primary" type="button">Підтвердити свій номер через Telegram</button>
+        <div id="telegram-contact-verification-status" class="teacher-muted" aria-live="polite"></div>
+      </section>
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
 
@@ -21931,7 +21937,7 @@ window.addEventListener("medical-auth-ready",()=>{refresh();loadAdmin();});setTi
     root.appendChild(section);
   }
   createScreen("screen-admin-users", "Користувачі", "Облікові записи та ролі", "btn-admin-users-back",
-    '<div class="teacher-screen"><section class="teacher-section"><input id="admin-users-search" class="teacher-field" type="search" placeholder="Пошук за ім’ям або email"><div class="teacher-field" style="display:flex;gap:8px;flex-wrap:wrap"><select id="admin-users-status" class="teacher-field"><option value="">Усі статуси</option><option value="active">Активні</option><option value="suspended">Заблоковані</option></select><select id="admin-users-role" class="teacher-field"><option value="">Усі ролі</option><option value="student">Студент</option><option value="teacher">Викладач</option><option value="moderator">Модератор</option><option value="admin">Адміністратор</option></select><button id="admin-users-search-btn" class="teacher-primary" type="button">Знайти</button></div><div id="admin-users-list" class="teacher-muted">Завантаження…</div><div style="display:flex;gap:8px;margin-top:12px"><button id="admin-users-prev" class="teacher-secondary" type="button">← Назад</button><button id="admin-users-next" class="teacher-secondary" type="button">Далі →</button></div><div id="admin-users-page" class="teacher-muted"></div></section></div>');
+    '<div class="teacher-screen"><section class="teacher-section"><input id="admin-users-search" class="teacher-field" type="search" placeholder="Пошук за ім’ям або email"><div class="teacher-field" style="display:flex;gap:8px;flex-wrap:wrap"><select id="admin-users-status" class="teacher-field"><option value="">Усі статуси</option><option value="active">Активні</option><option value="suspended">Заблоковані</option></select><select id="admin-users-role" class="teacher-field"><option value="">Усі ролі</option><option value="student">Студент</option><option value="teacher">Викладач</option><option value="moderator">Модератор</option><option value="admin">Адміністратор</option></select><button id="admin-users-search-btn" class="teacher-primary" type="button">Знайти</button></div><div id="admin-users-list" class="teacher-muted">Завантаження…</div><div style="display:flex;gap:8px;margin-top:12px"><button id="admin-users-prev" class="teacher-secondary" type="button">← Назад</button><button id="admin-users-next" class="teacher-secondary" type="button">Далі →</button></div><div id="admin-users-page" class="teacher-muted"></div></section><section class="teacher-section"><h3>Попередньо призначені ролі</h3><p class="teacher-muted">Вкажіть номер у міжнародному форматі. Роль буде видана лише після того, як власник цього Telegram-акаунта підтвердить свій контакт у профілі.</p><input id="preassigned-phone" class="teacher-field" type="tel" inputmode="tel" placeholder="+380XXXXXXXXX" autocomplete="tel"><select id="preassigned-role" class="teacher-field"><option value="moderator">Модератор</option><option value="admin">Адміністратор</option></select><button id="preassigned-create" class="teacher-primary" type="button">Додати попереднє призначення</button><div id="preassigned-list" class="teacher-muted" style="margin-top:12px">Завантаження…</div></section></div>');
   createScreen("screen-moderation", "Центр модерації", "Скарги, тести та журнал дій", "btn-moderation-back",
     '<div class="teacher-screen"><section class="teacher-section"><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="teacher-secondary" data-mod-tab="cases" type="button">Скарги</button><button class="teacher-secondary" data-mod-tab="tests" type="button">Тести</button><button class="teacher-secondary" data-mod-tab="audit" type="button">Журнал дій</button></div><div id="moderation-filter-wrap" style="margin-top:12px"><select id="moderation-case-filter" class="teacher-field"><option value="">Усі скарги</option><option value="pending">Нові</option><option value="reviewing">У роботі</option><option value="resolved">Вирішені</option><option value="dismissed">Відхилені</option></select></div><div id="moderation-list" class="teacher-muted" style="margin-top:12px">Оберіть розділ.</div></section></div>');
   $("btn-admin-users-back").addEventListener("click", () => switchScreen("screen-admin"));
@@ -21994,7 +22000,92 @@ window.addEventListener("medical-auth-ready",()=>{refresh();loadAdmin();});setTi
     userPage = 1;
     switchScreen("screen-admin-users");
     loadUsers();
+    loadPreassignedRoles();
   };
+  async function loadPreassignedRoles() {
+    const box = $("preassigned-list");
+    if (!box) return;
+    box.textContent = "Завантаження призначень…";
+    try {
+      const data = await api({ action: "list_preassigned_roles" });
+      const assignments = data.assignments || [];
+      if (!assignments.length) { box.textContent = "Попередніх призначень поки немає."; return; }
+      box.innerHTML = "";
+      const labels = { pending: "Очікує підтвердження", claimed: "Роль видано", revoked: "Скасовано" };
+      assignments.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "teacher-result";
+        const title = document.createElement("b");
+        title.textContent = item.phone_e164 + " · " + (item.role === "admin" ? "Адміністратор" : "Модератор");
+        const status = document.createElement("p");
+        status.textContent = (labels[item.status] || item.status) + " · " + new Date(item.created_at).toLocaleString("uk-UA");
+        row.append(title, status);
+        if (item.status === "pending") {
+          const revoke = document.createElement("button");
+          revoke.type = "button"; revoke.className = "teacher-danger";
+          revoke.dataset.preassignedRevoke = item.id; revoke.textContent = "Скасувати";
+          row.appendChild(revoke);
+        }
+        box.appendChild(row);
+      });
+    } catch (e) { box.textContent = "Помилка: " + e.message; }
+  }
+  $("preassigned-create").addEventListener("click", async () => {
+    const button = $("preassigned-create");
+    const phone = $("preassigned-phone").value.trim();
+    const role = $("preassigned-role").value;
+    button.disabled = true;
+    try {
+      await api({ action: "create_preassigned_role", phone, role });
+      $("preassigned-phone").value = "";
+      toast("Попереднє призначення створено.");
+      await loadPreassignedRoles();
+    } catch (e) { toast(e.message); }
+    finally { button.disabled = false; }
+  });
+  $("preassigned-list").addEventListener("click", async e => {
+    const button = e.target.closest("[data-preassigned-revoke]");
+    if (!button) return;
+    if (!confirm("Скасувати це попереднє призначення ролі?")) return;
+    button.disabled = true;
+    try {
+      await api({ action: "revoke_preassigned_role", assignment_id: button.dataset.preassignedRevoke });
+      toast("Попереднє призначення скасовано.");
+      await loadPreassignedRoles();
+    } catch (err) { toast(err.message); button.disabled = false; }
+  });
+  $("btn-share-telegram-contact").addEventListener("click", () => {
+    const status = $("telegram-contact-verification-status");
+    const tgApp = window.Telegram && window.Telegram.WebApp;
+    if (!tgApp || typeof tgApp.requestContact !== "function") {
+      status.textContent = "Ця функція доступна лише в актуальній версії Telegram. Відкрийте застосунок безпосередньо в Telegram.";
+      return;
+    }
+    status.textContent = "Очікуємо підтвердження контакту в Telegram…";
+    tgApp.requestContact(shared => {
+      if (!shared) {
+        status.textContent = "Ви не надали дозвіл на передачу номера.";
+        return;
+      }
+      status.textContent = "Контакт передано боту. Перевіряємо призначену роль…";
+      setTimeout(async () => {
+        try {
+          const { data, error } = await supabaseClient.from("user_roles").select("role").eq("user_id", auth().user.id);
+          if (error) throw error;
+          const roles = (data || []).map(row => row.role);
+          window.medicalAuthState.roles = roles;
+          window.medicalAuthState.isAdmin = roles.includes("admin");
+          window.dispatchEvent(new CustomEvent("medical-auth-state-updated", { detail: window.medicalAuthState }));
+          status.textContent = roles.includes("admin") || roles.includes("moderator")
+            ? "✓ Роль підтверджено та активовано."
+            : "Контакт надіслано. Якщо роль не з’явилася, закрийте й повторно відкрийте Mini App трохи пізніше.";
+        } catch (e) {
+          status.textContent = "Контакт надіслано. Оновіть застосунок, щоб перевірити роль.";
+        }
+      }, 1800);
+    });
+  });
+
   $("admin-users-search-btn").addEventListener("click", () => { userPage = 1; loadUsers(); });
   $("admin-users-search").addEventListener("keydown", e => { if (e.key === "Enter") { userPage = 1; loadUsers(); } });
   $("admin-users-prev").addEventListener("click", () => { if (userPage > 1) { userPage--; loadUsers(); } });
