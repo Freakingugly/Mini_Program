@@ -102,6 +102,33 @@ else {
   else pass("Theme options have matching CSS selectors (" + themes.join(", ") + ").");
 }
 
+if (!html.includes('fetch("./data/tests.json", { cache: "no-cache" })') || html.includes("data/tests.json?v=")) {
+  fail("The shared question bank should use browser revalidation instead of forced no-store downloads.");
+} else pass("The shared question bank uses cache revalidation.");
+
+const bank = JSON.parse(fs.readFileSync(path.join(root, "data/tests.json"), "utf8"));
+const bankSubjects = ["anatomy", "pharmacology", "biochemistry", "physiology", "pathology", "microbiology", "therapy", "surgery"];
+const bankLevels = ["basic", "medium", "clinical", "mix"];
+let invalidQuestions = 0;
+for (const subject of bankSubjects) {
+  for (const level of bankLevels) {
+    const questions = bank?.[subject]?.[level];
+    if (!Array.isArray(questions) || !questions.length) {
+      invalidQuestions++;
+      continue;
+    }
+    for (const question of questions) {
+      if (typeof question?.question !== "string" || !question.question.trim() ||
+          !Array.isArray(question.options) || question.options.length < 2 ||
+          question.options.some((option) => typeof option !== "string" || !option.trim()) ||
+          !Number.isInteger(question.correctIndex) || question.correctIndex < 0 ||
+          question.correctIndex >= question.options.length) invalidQuestions++;
+    }
+  }
+}
+if (invalidQuestions) fail("The shared question bank contains " + invalidQuestions + " invalid or missing question entries.");
+else pass("The shared question bank structure and answer indexes are valid.");
+
 const supabaseConfig = fs.readFileSync(path.join(root, "supabase/config.toml"), "utf8");
 const deployWorkflow = fs.readFileSync(path.join(root, ".github/workflows/deploy-telegram-auth.yml"), "utf8");
 if (!supabaseConfig.includes("[functions.submit-test-attempt]\nverify_jwt = false") ||
