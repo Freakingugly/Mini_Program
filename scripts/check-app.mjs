@@ -133,6 +133,7 @@ const supabaseConfig = fs.readFileSync(path.join(root, "supabase/config.toml"), 
 const deployWorkflow = fs.readFileSync(path.join(root, ".github/workflows/deploy-telegram-auth.yml"), "utf8");
 if (!supabaseConfig.includes("[functions.submit-test-attempt]\nverify_jwt = false") ||
     !deployWorkflow.includes("functions deploy submit-test-attempt") ||
+    !deployWorkflow.includes("functions deploy telegram-auth --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes") ||
     !deployWorkflow.includes("--no-verify-jwt")) {
   fail("Guest test submission must be deployed with gateway JWT verification disabled.");
 } else pass("Guest test submission deployment settings are present.");
