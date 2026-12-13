@@ -110,24 +110,35 @@ const bank = JSON.parse(fs.readFileSync(path.join(root, "data/tests.json"), "utf
 const bankSubjects = ["anatomy", "pharmacology", "biochemistry", "physiology", "pathology", "microbiology", "therapy", "surgery"];
 const bankLevels = ["basic", "medium", "clinical", "mix"];
 let invalidQuestions = 0;
+let duplicateQuestions = 0;
+let missingExplanations = 0;
 for (const subject of bankSubjects) {
   for (const level of bankLevels) {
     const questions = bank?.[subject]?.[level];
-    if (!Array.isArray(questions) || !questions.length) {
+    if (!Array.isArray(questions) || questions.length !== 50) {
       invalidQuestions++;
       continue;
     }
+    const seen = new Set();
     for (const question of questions) {
       if (typeof question?.question !== "string" || !question.question.trim() ||
           !Array.isArray(question.options) || question.options.length < 2 ||
           question.options.some((option) => typeof option !== "string" || !option.trim()) ||
           !Number.isInteger(question.correctIndex) || question.correctIndex < 0 ||
           question.correctIndex >= question.options.length) invalidQuestions++;
+      if (!question?.explanation || !String(question.explanation).trim()) missingExplanations++;
+      const normalized = String(question?.question || "").trim().toLocaleLowerCase("uk");
+      if (seen.has(normalized)) duplicateQuestions++;
+      seen.add(normalized);
     }
   }
 }
-if (invalidQuestions) fail("The shared question bank contains " + invalidQuestions + " invalid or missing question entries.");
-else pass("The shared question bank structure and answer indexes are valid.");
+if (invalidQuestions) fail("The shared question bank contains " + invalidQuestions + " invalid entries or incomplete sets.");
+else pass("The shared question bank contains 50 structurally valid questions per subject and level.");
+if (duplicateQuestions) fail("The shared question bank contains " + duplicateQuestions + " duplicate question texts.");
+else pass("No duplicate question texts were found within test sets.");
+if (missingExplanations) fail("The shared question bank contains " + missingExplanations + " questions without explanations.");
+else pass("Every question has an explanation.");
 
 const supabaseConfig = fs.readFileSync(path.join(root, "supabase/config.toml"), "utf8");
 const deployWorkflow = fs.readFileSync(path.join(root, ".github/workflows/deploy-telegram-auth.yml"), "utf8");
