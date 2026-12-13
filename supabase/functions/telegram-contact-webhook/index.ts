@@ -6,8 +6,8 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 function normalizePhone(value: unknown): string | null {
   if (typeof value !== "string") return null;
-  const compact = value.replace(/[\\s().-]/g, "");
-  if (!/^\\+[1-9][0-9]{7,14}$/.test(compact)) return null;
+  const compact = value.replace(/[\s().-]/g, "");
+  if (!/^\+[1-9][0-9]{7,14}$/.test(compact)) return null;
   return compact;
 }
 
