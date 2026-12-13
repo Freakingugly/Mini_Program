@@ -42,7 +42,7 @@ Only `prompt` and `options` are returned by the public `get_published_test` RPC.
 
 From the repository root with the Supabase CLI:
 ```sh
-supabase functions deploy submit-test-attempt
+supabase functions deploy submit-test-attempt --no-verify-jwt
 ```
 
 Set project secrets through the Supabase dashboard or CLI. The platform provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions. Never put the service role key in browser code.
@@ -54,3 +54,6 @@ Set project secrets through the Supabase dashboard or CLI. The platform provides
 - Validate that the frontend question ordering matches the stored question order.
 - Add automated tests for malformed payloads, unauthorized users, disabled guest/account modes, and scoring.
 - This function is not deployed by adding it to GitHub; it must separately be deployed to the Supabase project.
+
+
+`submit-test-attempt` must be deployed with JWT gateway verification disabled because it accepts guest submissions. The function validates a supplied user token itself for signed-in attempts; guest attempts intentionally omit the Authorization header.
