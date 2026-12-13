@@ -1691,6 +1691,7 @@
         <div id="custom-test-stage">
           <h2 id="custom-test-title">Тест викладача</h2>
           <p id="custom-test-description" class="custom-test-muted"></p>
+          <button id="custom-test-report" class="teacher-secondary" type="button" hidden style="margin:8px 0">⚑ Поскаржитися на тест</button>
           <div id="custom-test-participant" class="guest-participant-form">
             <label id="custom-test-name-label" class="custom-test-muted">Твоє ім’я (обов’язково)</label>
             <input id="custom-test-name" maxlength="120" placeholder="Наприклад, Іван Петренко" autocomplete="name">
@@ -21300,10 +21301,11 @@
         const {data,error}=await supabaseClient.rpc("get_published_test",{p_share_token:token});
         if(error)throw error;
         if(!data||!Array.isArray(data.questions)||!data.questions.length)throw new Error("Тест не знайдено, він не опублікований або доступ заборонений.");
-        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);
+        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);window.medicalCurrentCustomTestId=data.id||null;
         document.getElementById("custom-test-title").textContent=data.title||"Тест викладача";
         document.getElementById("custom-test-description").textContent=data.description||"Вкажи ім’я перед початком. Результат буде передано викладачу.";
         const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
+        document.getElementById("custom-test-report").hidden=!signedIn;
         document.getElementById("custom-test-name-label").textContent=signedIn?"Ім’я учасника (необов’язково)":"Твоє ім’я (обов’язково)";
         document.getElementById("custom-test-name").required=!signedIn;
         document.getElementById("custom-test-name").value=signedIn?(auth.user.user_metadata?.display_name||""):"";
@@ -21902,6 +21904,22 @@ window.addEventListener("medical-auth-ready",()=>{refresh();loadAdmin();});setTi
     if (r.data && r.data.error) throw new Error(r.data.error);
     return r.data || {};
   }
+
+  $("custom-test-report").addEventListener("click", async () => {
+    const button = $("custom-test-report");
+    const testId = window.medicalCurrentCustomTestId;
+    if (!testId) { toast("Не вдалося визначити тест."); return; }
+    const reason = prompt("Причина скарги (наприклад, образливий або небезпечний зміст):") || "";
+    if (reason.trim().length < 3) { toast("Опиши причину скарги щонайменше трьома символами."); return; }
+    const details = prompt("Додаткові подробиці (необов’язково):") || "";
+    button.disabled = true;
+    try {
+      await api({ action: "report", target_type: "test", target_id: testId, reason: reason.trim(), details });
+      toast("Скаргу передано модераторам.");
+      button.textContent = "✓ Скаргу надіслано";
+    } catch (e) { toast(e.message); button.disabled = false; }
+  });
+
   const root = document.querySelector(".app-shell") || document.body;
   function createScreen(id, title, subtitle, backId, content) {
     if ($(id)) return;
