@@ -179,9 +179,9 @@ Deno.serve(async (req: Request) => {
   if (action === "create_preassigned_role") {
     const denied = adminRequired(); if (denied) return denied;
     const rawPhone = String(body.phone || "").trim();
-    const phone = rawPhone.replace(/[\\s().-]/g, "");
+    const phone = rawPhone.replace(/[\s().-]/g, "");
     const role = String(body.role || "");
-    if (!/^\\+[1-9][0-9]{7,14}$/.test(phone) || !["admin", "moderator"].includes(role)) {
+    if (!/^\+[1-9][0-9]{7,14}$/.test(phone) || !["admin", "moderator"].includes(role)) {
       return reply(400, { error: "Вкажіть номер у міжнародному форматі +380… та роль адміністратора або модератора." });
     }
     const { data, error } = await db.from("preassigned_roles").insert({
