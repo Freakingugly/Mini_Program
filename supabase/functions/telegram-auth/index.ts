@@ -116,6 +116,19 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
   if (lookupError) return json(500, { error: "Could not load Telegram account mapping" });
 
+  // Do not issue or refresh a session for a suspended or incomplete account.
+  if (identity?.auth_user_id) {
+    const { data: profile, error: profileError } = await admin
+      .from("profiles")
+      .select("status")
+      .eq("id", identity.auth_user_id)
+      .maybeSingle();
+    if (profileError) return json(500, { error: "Could not verify account status" });
+    if (!profile || profile.status !== "active") {
+      return json(403, { error: "Account is not active. Contact an administrator." });
+    }
+  }
+
   const email = `telegram-${telegramUser.id}@telegram.local`;
   const passwordBytes = crypto.getRandomValues(new Uint8Array(32));
   const password = btoa(String.fromCharCode(...passwordBytes)) + "aA1!";
