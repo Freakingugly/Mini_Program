@@ -21092,7 +21092,7 @@
 
     /* Прив'язка всіх кнопок навігації */
     document.getElementById("btn-registration-continue").addEventListener("click", completeRegistration);
-    document.getElementById("btn-continue-guest").addEventListener("click",()=>{
+    document.getElementById("btn-continue-guest").addEventListener("click",async()=>{
       try{localStorage.setItem("medical_access_mode_v1","guest");localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1");}catch(_){}
       window.medicalAccessMode="guest";if(supabaseClient){try{await supabaseClient.auth.signOut();}catch(_){}}window.medicalAuthState.status="guest";window.medicalAuthState.user=null;window.medicalAuthState.roles=[];showToast("Ви увійшли як гість");switchScreen("screen-home");
     });
