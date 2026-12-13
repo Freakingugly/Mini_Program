@@ -19948,8 +19948,36 @@
       }
       try{localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1")}catch(_){}
       haptic("success");showToast("Вхід успішний! Вітаємо в застосунку.");updateRegistrationScreen();
-      if(window.medicalLoginMode==="teacher"){window.medicalLoginMode=null;try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){} if(typeof window.medicalOpenTeacherScreen==="function")window.medicalOpenTeacherScreen();else if(document.getElementById("screen-teacher"))switchScreen("screen-teacher");else{status.textContent="Кабінет викладача ще завантажується. Спробуйте ще раз.";button.disabled=false;return;} }
-      else {window.medicalLoginMode=null;switchScreen("screen-home");}
+      let wantsTeacher=window.medicalLoginMode==="teacher";
+      try{wantsTeacher=wantsTeacher||localStorage.getItem("medical_teacher_mode_v1")==="1"}catch(_){}
+      window.medicalLoginMode=null;
+      if(wantsTeacher){
+        try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){}
+        const teacherScreen=document.getElementById("screen-teacher");
+        if(typeof window.medicalOpenTeacherScreen==="function"){
+          window.medicalOpenTeacherScreen();
+        }else if(teacherScreen){
+          document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));
+          teacherScreen.classList.add("active");
+          document.body.dataset.currentScreen="screen-teacher";
+          window.scrollTo(0,0);
+        }else{
+          status.textContent="Вхід виконано, але кабінет викладача не завантажився. Оновіть застосунок.";
+          button.disabled=false;return;
+        }
+        // Повторно перевіряємо активний екран після завершення синхронної ініціалізації.
+        requestAnimationFrame(()=>{
+          const target=document.getElementById("screen-teacher");
+          if(target&&!target.classList.contains("active")){
+            document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));
+            target.classList.add("active");
+            document.body.dataset.currentScreen="screen-teacher";
+          }
+        });
+      }else{
+        try{localStorage.removeItem("medical_teacher_mode_v1")}catch(_){}
+        switchScreen("screen-home");
+      }
     }
 
     function switchScreen(screenId) {
@@ -21109,7 +21137,7 @@
     }
 
     /* Прив'язка всіх кнопок навігації */
-    document.getElementById("btn-registration-continue").addEventListener("click", completeRegistration);
+    document.getElementById("btn-registration-continue").addEventListener("click",()=>{window.medicalLoginMode="student";try{localStorage.removeItem("medical_teacher_mode_v1")}catch(_){} completeRegistration();});
     document.getElementById("btn-login-teacher").addEventListener("click",()=>{window.medicalLoginMode="teacher";try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){} completeRegistration();});
     document.getElementById("btn-profile-logout").addEventListener("click",async()=>{
       const button=document.getElementById("btn-profile-logout");button.disabled=true;button.textContent="Вихід…";
