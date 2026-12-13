@@ -19816,7 +19816,9 @@
       }
     }
     window.addEventListener("medical-auth-ready", updateAdminEntry);
-    initializeTelegramAuth().finally(updateAdminEntry);
+    // Зберігаємо Promise авторизації, щоб дії з головного екрана могли дочекатися її завершення.
+    const telegramAuthPromise = initializeTelegramAuth();
+    telegramAuthPromise.finally(updateAdminEntry);
 
 
     function switchScreen(screenId) {
@@ -20601,7 +20603,17 @@
         showToast("Не вдалося видалити документ");
       }
     }
-    function openLibrary(mode = "shared") {
+    async function openLibrary(mode = "shared") {
+      // Якщо користувач натиснув кнопку одразу після запуску Mini App,
+      // дочекаємося завершення Telegram-авторизації замість передчасної відмови.
+      if (window.medicalAuthState?.status === "initializing") {
+        showToast("Перевіряємо вхід через Telegram…");
+        try {
+          await telegramAuthPromise;
+        } catch (error) {
+          console.error("Telegram auth wait failed:", error);
+        }
+      }
       if (!supabaseClient || window.medicalAuthState?.status !== "authenticated") {
         showToast("Бібліотека доступна після входу через Telegram"); return;
       }
