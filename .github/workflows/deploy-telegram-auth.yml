@@ -30,3 +30,4 @@ jobs:
           supabase functions deploy submit-test-attempt --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes
           supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes
           supabase functions deploy moderation-admin --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes
+          supabase functions deploy telegram-contact-webhook --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes
