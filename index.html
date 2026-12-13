@@ -805,6 +805,10 @@
       padding-top: calc(18px + var(--tg-safe-top));
       gap: 14px;
     }
+    .profile-account-section { flex: 0 0 auto; margin: 0 0 2px; padding: 12px 14px; }
+    .profile-account-section h3 { margin-bottom: 5px; }
+    .profile-account-section p { margin: 0 0 8px; }
+    .profile-account-section .teacher-danger { width: 100%; min-height: 46px; margin: 0; font-weight: 800; }
     .profile-hero {
       position: relative;
       overflow: hidden;
@@ -1859,6 +1863,7 @@
         <div class="topbar-center"><div class="topbar-title">Мій профіль</div><div class="topbar-subtitle">Особиста статистика</div></div>
         <div style="width:36px"></div>
       </div>
+      <section class="teacher-section profile-account-section"><h3>Обліковий запис</h3><p class="teacher-muted">Вийдіть, щоб змінити спосіб входу. Ваші результати та роль викладача залишаться збереженими.</p><button id="btn-profile-logout" class="teacher-danger" type="button">↪ Вийти з акаунта</button></section>
       <div class="profile-hero">
         <button class="profile-avatar" id="btn-profile-avatar" type="button" aria-label="Змінити фото профілю" title="Натисніть, щоб змінити фото"><span>👩🏻‍⚕️</span></button>
         <div class="profile-meta">
@@ -1908,7 +1913,7 @@
       </button>
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
-      <section class="teacher-section profile-account-section"><h3>Обліковий запис</h3><p class="teacher-muted">Вийдіть, щоб змінити спосіб входу. Ваші результати та роль викладача залишаться збереженими.</p><button id="btn-profile-logout" class="teacher-danger" type="button">↪ Вийти з акаунта</button></section>
+      
     </section>
 
     <!-- ==================== БІБЛІОТЕКА ДОКУМЕНТІВ ==================== -->
