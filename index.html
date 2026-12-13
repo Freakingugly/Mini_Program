@@ -21525,7 +21525,7 @@
 
   </style>
 <script>
-document.addEventListener("DOMContentLoaded",function(){
+(()=>{
 const $=id=>document.getElementById(id), esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const auth=()=>window.medicalAuthState||{}, sb=()=>window.medicalSupabase;
 function toast(m){if(typeof showToast==="function")showToast(m);else alert(m);}
@@ -21584,7 +21584,7 @@ async function loadAdmin(){const box=$("teacher-admin-list");if(!box||!auth().is
 $("teacher-admin-requests")?.addEventListener("click",async e=>{const a=e.target.closest("[data-approve]"),r=e.target.closest("[data-reject]");if(!a&&!r)return;try{await api("teacher-role",{action:"review",request_id:(a||r).dataset[a?"approve":"reject"],decision:a?"approved":"rejected"});toast("Рішення збережено.");await loadAdmin();}catch(err){toast(err.message);}});
 document.addEventListener("click",e=>{if(e.target.closest("#btn-open-admin-panel"))setTimeout(loadAdmin,400);});
 window.addEventListener("medical-auth-ready",()=>{refresh();loadAdmin();});setTimeout(()=>{refresh();loadAdmin();},1500);
-});
+})();
 </script>
 </body>
 </html>
