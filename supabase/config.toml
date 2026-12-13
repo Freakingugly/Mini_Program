@@ -1,2 +1,8 @@
 [functions.telegram-auth]
 verify_jwt = false
+
+[functions.teacher-role]
+verify_jwt = false
+
+[functions.teacher-tests]
+verify_jwt = false
