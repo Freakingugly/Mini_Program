@@ -153,6 +153,32 @@ else pass("No duplicate question texts were found within test sets.");
 if (missingExplanations) fail("The shared question bank contains " + missingExplanations + " questions without explanations.");
 else pass("Every question has an explanation.");
 
+let unbalancedAnswerSets = 0;
+let latinOnlyCorrectAnswers = 0;
+let longCorrectAnswerFlags = 0;
+for (const subject of bankSubjects) {
+  for (const level of bankLevels) {
+    const questions = bank?.[subject]?.[level] || [];
+    const positions = [0, 0, 0, 0];
+    for (const question of questions) {
+      positions[question.correctIndex]++;
+      const correct = String(question.options[question.correctIndex] || "");
+      const distractors = question.options.filter((_, index) => index !== question.correctIndex).map(String);
+      const latinPattern = /\\b(?:N\\.|M\\.|A\\.|V\\.|C\\.|S\\.|P\\.|D\\.|T\\.|G\\.|L\\.|R\\.|X\\.|I\\.|II\\.|III\\.|IV\\.|V\\.|VI\\.|VII\\.|VIII\\.|IX\\.|X\\.)\\b|[A-Z][a-z]{3,}/;
+      if (latinPattern.test(correct) && distractors.every((option) => !latinPattern.test(option))) latinOnlyCorrectAnswers++;
+      const maxDistractorLength = Math.max(...distractors.map((option) => option.trim().length));
+      if (correct.trim().length > maxDistractorLength * 1.35 && correct.trim().length - maxDistractorLength >= 20) longCorrectAnswerFlags++;
+    }
+    if (Math.max(...positions) - Math.min(...positions) > 1) unbalancedAnswerSets++;
+  }
+}
+if (unbalancedAnswerSets) fail("Correct answer positions are not evenly distributed in " + unbalancedAnswerSets + " test sets.");
+else pass("Correct answer positions are balanced across A/B/C/D in all 32 test sets.");
+if (latinOnlyCorrectAnswers) fail("There are " + latinOnlyCorrectAnswers + " correct options distinguished by Latin-only wording.");
+else pass("No correct option is distinguished solely by Latin terminology.");
+if (longCorrectAnswerFlags) console.warn("REVIEW", longCorrectAnswerFlags + " questions have a correct option substantially longer than every distractor; wording review is still required.");
+else pass("No strong correct-answer length cues were detected.");
+
 const supabaseConfig = fs.readFileSync(path.join(root, "supabase/config.toml"), "utf8");
 const deployWorkflow = fs.readFileSync(path.join(root, ".github/workflows/deploy-telegram-auth.yml"), "utf8");
 if (!supabaseConfig.includes("[functions.submit-test-attempt]\nverify_jwt = false") ||
