@@ -164,7 +164,7 @@ for (const subject of bankSubjects) {
       positions[question.correctIndex]++;
       const correct = String(question.options[question.correctIndex] || "");
       const distractors = question.options.filter((_, index) => index !== question.correctIndex).map(String);
-      const latinPattern = /\\b(?:N\\.|M\\.|A\\.|V\\.|C\\.|S\\.|P\\.|D\\.|T\\.|G\\.|L\\.|R\\.|X\\.|I\\.|II\\.|III\\.|IV\\.|V\\.|VI\\.|VII\\.|VIII\\.|IX\\.|X\\.)\\b|[A-Z][a-z]{3,}/;
+      const latinPattern = new RegExp("\\b(?:N\\.|M\\.|A\\.|V\\.|C\\.|S\\.|P\\.|D\\.|T\\.|G\\.|L\\.|R\\.|X\\.|I\\.|II\\.|III\\.|IV\\.|V\\.|VI\\.|VII\\.|VIII\\.|IX\\.|X\\.)\\b|[A-Z][a-z]{3,}");
       if (latinPattern.test(correct) && distractors.every((option) => !latinPattern.test(option))) latinOnlyCorrectAnswers++;
       const maxDistractorLength = Math.max(...distractors.map((option) => option.trim().length));
       if (correct.trim().length > maxDistractorLength * 1.35 && correct.trim().length - maxDistractorLength >= 20) longCorrectAnswerFlags++;
