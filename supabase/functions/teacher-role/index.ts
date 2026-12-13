@@ -14,6 +14,9 @@ Deno.serve(async (req:Request) => {
   if(authError||!authData.user) return reply(401,{error:"Invalid session"});
   const userId=authData.user.id;
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:profile,error:profileError}=await admin.from("profiles").select("status").eq("id",userId).maybeSingle();
+  if(profileError) return reply(500,{error:"Could not verify account status"});
+  if(profile?.status!=="active") return reply(403,{error:"Account is not active"});
   const {data:roles,error:rolesError}=await admin.from("user_roles").select("role").eq("user_id",userId);
   if(rolesError) return reply(500,{error:"Could not verify permissions"});
   const roleList=(roles||[]).map((r:any)=>r.role);
