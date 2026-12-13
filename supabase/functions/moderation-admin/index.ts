@@ -75,6 +75,7 @@ Deno.serve(async (req: Request) => {
       reporter_id: actorId, target_type: targetType, target_id: targetId, reason, details,
     }).select("id,status,created_at").single();
     if (error) return reply(500, { error: "Could not submit report" });
+    await audit("moderation_case.submitted", targetType === "user" ? targetId : null, targetType === "test" ? targetId : null, { report_id: data.id, reason });
     return reply(201, { report: data });
   }
 
@@ -124,9 +125,16 @@ Deno.serve(async (req: Request) => {
     const { data: targetUser, error: targetError } = await db.auth.admin.getUserById(userId);
     if (targetError || !targetUser.user) return reply(404, { error: "User not found" });
     if (!enabled && role === "admin") {
-      const { count, error } = await db.from("user_roles").select("user_id", { count: "exact", head: true }).eq("role", "admin");
-      if (error) return reply(500, { error: "Could not verify administrator count" });
-      if ((count || 0) <= 1) return reply(409, { error: "The last administrator role cannot be removed" });
+      const { data: admins, error: adminsError } = await db.from("user_roles").select("user_id").eq("role", "admin");
+      if (adminsError) return reply(500, { error: "Could not verify administrator count" });
+      const adminIds = (admins || []).map((row: any) => row.user_id);
+      const { data: activeAdmins, error: activeError } = adminIds.length
+        ? await db.from("profiles").select("id").in("id", adminIds).eq("status", "active")
+        : { data: [] as any[], error: null };
+      if (activeError) return reply(500, { error: "Could not verify active administrators" });
+      if ((activeAdmins || []).length <= 1 && adminIds.includes(userId)) {
+        return reply(409, { error: "The last active administrator role cannot be removed" });
+      }
     }
     const change = enabled
       ? await db.from("user_roles").upsert({ user_id: userId, role, granted_by: actorId }, { onConflict: "user_id,role" })
@@ -145,6 +153,9 @@ Deno.serve(async (req: Request) => {
       return reply(400, { error: "user_id and valid status are required" });
     }
     if (userId === actorId) return reply(409, { error: "You cannot change your own account status" });
+    const { data: targetProfile, error: targetProfileError } = await db.from("profiles").select("id,status").eq("id", userId).maybeSingle();
+    if (targetProfileError) return reply(500, { error: "Could not load target account" });
+    if (!targetProfile) return reply(404, { error: "User not found" });
     const { data: targetRoles, error: targetRolesError } = await db.from("user_roles").select("role").eq("user_id", userId);
     if (targetRolesError) return reply(500, { error: "Could not verify target permissions" });
     const targetRoleList = (targetRoles || []).map((r: any) => r.role);
