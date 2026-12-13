@@ -53,17 +53,23 @@ if (!switcher || !/style\.removeProperty\(["']display["']\)/.test(switcher[1])) 
   fail("Screen navigation must clear inline display styles before activating a screen.");
 } else pass("Screen navigation clears conflicting inline display styles.");
 
-const baseNav = html.match(/\.home-bottom-nav\\s*\\{([^}]*)\\}/);
-const teacherNav = html.match(/\.home-bottom-nav\\.has-teacher\\s*\\{([^}]*)\\}/);
-if (!baseNav || !/repeat\\(4,/.test(baseNav[1])) fail("The standard bottom navigation must have four columns.");
+const baseNavStart = html.indexOf(".home-bottom-nav {");
+const baseNavEnd = html.indexOf("}", baseNavStart);
+const baseNavRule = baseNavStart >= 0 ? html.slice(baseNavStart, baseNavEnd) : "";
+const teacherNavStart = html.indexOf(".home-bottom-nav.has-teacher {");
+const teacherNavEnd = html.indexOf("}", teacherNavStart);
+const teacherNavRule = teacherNavStart >= 0 ? html.slice(teacherNavStart, teacherNavEnd) : "";
+if (!baseNavRule.includes("grid-template-columns:repeat(4,")) fail("The standard bottom navigation must have four columns.");
 else pass("Standard bottom navigation has four columns.");
-if (!teacherNav || !/repeat\\(5,/.test(teacherNav[1])) fail("Teacher bottom navigation must have five columns.");
+if (!teacherNavRule.includes("repeat(5,")) fail("Teacher bottom navigation must have five columns.");
 else pass("Teacher bottom navigation has five columns.");
 
-const teacherRefresh = html.match(/async function refresh\\(\\)\\s*\\{([\\s\\S]*?)\\n\\}/);
-if (!teacherRefresh || !/approvedTeacher/.test(teacherRefresh[1]) ||
-    !/teacher-dashboard["']\\)\\.hidden=!approvedTeacher/.test(teacherRefresh[1]) ||
-    !/setTeacherNav\\(approvedTeacher\\|\\|\\(authenticated&&teacherMode\\)\\)/.test(teacherRefresh[1])) {
+const refreshStart = html.indexOf("async function refresh(){");
+const refreshEnd = html.indexOf("\n}", refreshStart);
+const teacherRefresh = refreshStart >= 0 && refreshEnd > refreshStart ? html.slice(refreshStart, refreshEnd) : "";
+if (!teacherRefresh.includes("const approvedTeacher=authenticated&&") ||
+    !teacherRefresh.includes('$("teacher-dashboard").hidden=!approvedTeacher;') ||
+    !teacherRefresh.includes("setTeacherNav(approvedTeacher||(authenticated&&teacherMode));")) {
   fail("Teacher applicants must not receive the approved teacher dashboard.");
 } else pass("Teacher application and approved dashboard access are separated.");
 
