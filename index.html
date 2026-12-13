@@ -19989,28 +19989,21 @@
         try{wantsTeacher=wantsTeacher||localStorage.getItem("medical_teacher_mode_v1")==="1"}catch(_){}
         window.medicalLoginMode=null;
 
-        const destination=wantsTeacher?"screen-teacher":"screen-home";
+        // Після входу і студент, і викладач потрапляють на головну.
+        // Кабінет викладача не відкриваємо автоматично, щоб уникнути порожнього екрана.
         if(wantsTeacher){try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){}}
         else{try{localStorage.removeItem("medical_teacher_mode_v1")}catch(_){}}
 
-        // Перемикаємо екран напряму: не залежимо від порядку ініціалізації
-        // кабінету викладача чи його фонових запитів.
-        const activate=()=>{
-          const ok=activateAppScreen(destination);
-          if(!ok && wantsTeacher){
-            const fallback=activateAppScreen("screen-home");
-            if(status)status.textContent=fallback
-              ?"Вхід виконано. Кабінет викладача ще завантажується — відкрийте його через нижню навігацію."
-              :"Вхід виконано, але не вдалося відкрити головний екран. Оновіть застосунок.";
-          }
-        };
-        activate();
-        requestAnimationFrame(activate);
-        setTimeout(activate,120);
-        setTimeout(activate,500);
-        if(wantsTeacher && typeof window.medicalOpenTeacherScreen==="function"){
-          setTimeout(()=>{try{window.medicalOpenTeacherScreen()}catch(error){console.error("Teacher screen init:",error)}},550);
+        const opened=activateAppScreen("screen-home");
+        if(!opened){
+          if(status)status.textContent="Вхід виконано, але головний екран не знайдено. Оновіть застосунок.";
+          if(button)button.disabled=false;
+          if(teacherButton)teacherButton.disabled=false;
+          return;
         }
+        if(wantsTeacher)showToast("Вхід як викладач успішний. Ти на головній сторінці.");
+        requestAnimationFrame(()=>activateAppScreen("screen-home"));
+        setTimeout(()=>activateAppScreen("screen-home"),150);
       } catch(error) {
         console.error("Registration completion failed:",error);
         if(status)status.textContent="Вхід підтверджено, але сталася помилка переходу. Спробуй оновити застосунок.";
