@@ -1884,14 +1884,6 @@
         <div class="topbar-center"><div class="topbar-title">Мій профіль</div><div class="topbar-subtitle">Особиста статистика</div></div>
         <div style="width:36px"></div>
       </div>
-      <section class="teacher-section profile-account-section"><h3>Обліковий запис</h3><p class="teacher-muted">Вийдіть, щоб змінити спосіб входу. Ваші результати та роль викладача залишаться збереженими.</p><button id="btn-profile-logout" class="teacher-danger" type="button">↪ Вийти з акаунта</button></section>
-      <section class="teacher-section profile-data-reset-section">
-        <h3>Керування даними</h3>
-        <p class="teacher-muted">Скидання історії видаляє ваші особисті результати, кількість пройдених тестів і бали. Скидання створених тестів прибирає їхні запитання та публікацію, але зберігає статистику спроб.</p>
-        <button id="btn-reset-learning-history" class="teacher-danger" type="button">Очистити всю історію та бали</button>
-        <button id="btn-reset-created-tests" class="teacher-danger" type="button" style="margin-top:10px">Скинути створені тести, зберігши статистику</button>
-        <div id="profile-data-reset-status" class="teacher-muted" aria-live="polite"></div>
-      </section>
       <div class="profile-hero">
         <button class="profile-avatar" id="btn-profile-avatar" type="button" aria-label="Змінити фото профілю" title="Натисніть, щоб змінити фото"><span>👩🏻‍⚕️</span></button>
         <div class="profile-meta">
@@ -1942,7 +1934,18 @@
       </button>
       <div class="profile-section-title">Мої результати</div>
       <div id="profile-stat-list" class="screen-scroll-content"></div>
-      
+
+      <section class="teacher-section profile-data-reset-section">
+        <h3>Керування даними</h3>
+        <p class="teacher-muted">Повне скидання видалить усю вашу статистику, історію проходжень, бали, незавершений прогрес і статистику спроб створених тестів. Створені тести буде очищено та знято з публікації. Цю дію неможливо скасувати.</p>
+        <button id="btn-reset-all-data" class="teacher-danger" type="button">Очистити всю статистику</button>
+        <div id="profile-data-reset-status" class="teacher-muted" aria-live="polite"></div>
+      </section>
+      <section class="teacher-section profile-account-section">
+        <h3>Обліковий запис</h3>
+        <p class="teacher-muted">Вийдіть, щоб змінити спосіб входу. Ваші дані акаунта та роль залишаться збереженими.</p>
+        <button id="btn-profile-logout" class="teacher-danger" type="button">↪ Вийти з акаунта</button>
+      </section>
     </section>
 
     <!-- ==================== БІБЛІОТЕКА ДОКУМЕНТІВ ==================== -->
@@ -21343,45 +21346,42 @@
     /* Прив'язка всіх кнопок навігації */
     document.getElementById("btn-registration-continue").addEventListener("click",()=>{window.medicalLoginMode="student";try{localStorage.removeItem("medical_teacher_mode_v1")}catch(_){} completeRegistration();});
     document.getElementById("btn-login-teacher").addEventListener("click",()=>{window.medicalLoginMode="teacher";try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){} completeRegistration();});
-    async function runProfileDataReset(action, buttonId, confirmText, busyText, successText) {
-      const button = document.getElementById(buttonId);
+    async function runProfileDataReset() {
+      const button = document.getElementById("btn-reset-all-data");
       const status = document.getElementById("profile-data-reset-status");
       if (!button || button.disabled) return;
-      if (!window.confirm(confirmText)) return;
+      if (!window.confirm("Повністю очистити всю вашу статистику, історію проходжень, бали, незавершений прогрес і статистику спроб створених тестів? Усі створені тести також буде очищено та знято з публікації. Цю дію неможливо скасувати.")) return;
       button.disabled = true;
       const originalText = button.textContent;
-      button.textContent = busyText;
-      if (status) status.textContent = "Виконуємо скидання…";
+      button.textContent = "Очищення даних…";
+      if (status) status.textContent = "Виконуємо повне скидання…";
       try {
         const auth = window.medicalAuthState || {};
         if (learningSyncPromise) await learningSyncPromise;
         if (auth.status === "authenticated" && supabaseClient) {
-          const { data, error } = await supabaseClient.functions.invoke("account-data-reset", { body: { action } });
+          const { data, error } = await supabaseClient.functions.invoke("account-data-reset", { body: { action: "reset_all" } });
           if (error) throw new Error(data?.error || error.message || "Не вдалося виконати скидання");
           if (data?.error) throw new Error(data.error);
-        } else if (action === "reset_tests") {
-          throw new Error("Скидання створених тестів доступне лише авторизованим викладачам.");
         }
-        if (action === "reset_history") {
-          localStorage.removeItem(learningStorageKey(HISTORY_KEY));
-          localStorage.removeItem(learningStorageKey(PROFILE_KEY));
-          localStorage.removeItem(learningStorageKey(QUIZ_PROGRESS_KEY));
-          localStorage.removeItem("med_quiz_history");
-          state.questions = [];
-          state.userAnswers = [];
-          state.mistakes = [];
-          state.currentIndex = 0;
-          state.answeredCurrent = false;
-          stopTimer();
-          updateResumeButton();
-          renderHomeMenu();
-          renderProfile();
-        }
+        localStorage.removeItem(learningStorageKey(HISTORY_KEY));
+        localStorage.removeItem(learningStorageKey(PROFILE_KEY));
+        localStorage.removeItem(learningStorageKey(QUIZ_PROGRESS_KEY));
+        localStorage.removeItem("med_quiz_history");
+        state.questions = [];
+        state.userAnswers = [];
+        state.mistakes = [];
+        state.currentIndex = 0;
+        state.answeredCurrent = false;
+        stopTimer();
+        updateResumeButton();
+        renderHomeMenu();
+        renderProfile();
+        const successText = "Усю статистику та історію очищено. Створені тести скинуто.";
         if (status) status.textContent = successText;
         showToast(successText);
       } catch (error) {
         console.error("Profile data reset failed:", error);
-        const message = error?.message || "Не вдалося виконати скидання";
+        const message = error?.message || "Не вдалося виконати повне скидання";
         if (status) status.textContent = message;
         showToast(message);
       } finally {
@@ -21390,22 +21390,7 @@
       }
     }
 
-    document.getElementById("btn-reset-learning-history").addEventListener("click", () =>
-      runProfileDataReset("reset_history", "btn-reset-learning-history",
-        "Видалити всю історію проходжень, кількість тестів, бали та незавершений прогрес? Цю дію не можна скасувати.",
-        "Очищення історії…", "Історію, кількість тестів і бали очищено.")
-    );
-    document.getElementById("btn-reset-created-tests").addEventListener("click", async () => {
-      const auth = window.medicalAuthState || {};
-      const roles = Array.isArray(auth.roles) ? auth.roles : [];
-      if (auth.status !== "authenticated" || (!auth.isAdmin && !roles.includes("teacher") && !roles.includes("admin"))) {
-        showToast("Скидання створених тестів доступне лише викладачам.");
-        return;
-      }
-      await runProfileDataReset("reset_tests", "btn-reset-created-tests",
-        "Скинути всі ваші створені тести? Запитання буде видалено, публікацію вимкнено, але статистика спроб залишиться.",
-        "Скидання тестів…", "Створені тести скинуто. Статистика спроб збережена.");
-    });
+    document.getElementById("btn-reset-all-data").addEventListener("click", runProfileDataReset);
 
     document.getElementById("btn-profile-logout").addEventListener("click",async()=>{
       const button=document.getElementById("btn-profile-logout");button.disabled=true;button.textContent="Вихід…";
