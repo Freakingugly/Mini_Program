@@ -38,6 +38,12 @@ Deno.serve(async(req:Request)=>{
  }
  if(action==="publish"){
   const id=String(body.test_id||"");if(!id)return reply(400,{error:"test_id is required"});
+  if(body.is_published===true){
+   const {data:moderation,error:moderationError}=await db.from("custom_tests").select("moderation_status").eq("id",id).eq("owner_id",uid).maybeSingle();
+   if(moderationError)return reply(500,{error:"Could not verify test moderation status"});
+   if(!moderation)return reply(404,{error:"Test not found"});
+   if(moderation.moderation_status!=="active")return reply(403,{error:"This test is restricted by moderation and cannot be published."});
+  }
   const {data,error}=await db.from("custom_tests").update({is_published:body.is_published===true,updated_at:new Date().toISOString()}).eq("id",id).eq("owner_id",uid).select("id,is_published,share_token").maybeSingle();
   if(error)return reply(500,{error:"Could not update publication"});
   if(!data)return reply(404,{error:"Test not found"});
