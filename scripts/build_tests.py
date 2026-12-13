@@ -205,6 +205,40 @@ def apply_clinical_corrections(questions, subject, level):
 
 
 
+def apply_answer_length_review_overrides(questions, subject, level):
+    """Зберігає перевірені варіанти відповідей після повторного імпорту Word."""
+    overrides_path = ROOT / "data" / "answer_length_review_overrides.json"
+    if not overrides_path.exists():
+        return
+    overrides = json.loads(overrides_path.read_text(encoding="utf-8"))
+    for override in overrides:
+        if (override.get("subject"), override.get("level")) != (subject, level):
+            continue
+        matches = [item for item in questions if item["question"] == override["question"]]
+        # Якщо формулювання питання у Word змінилося, старе редакційне
+        # перевизначення не застосовується до нового питання.
+        if not matches:
+            continue
+        if len(matches) != 1:
+            raise ValueError(
+                f"Неоднозначне перевизначення варіантів відповіді: "
+                f"{subject}/{level}: {override['question']}"
+            )
+        if len(override.get("options", [])) != 4:
+            raise ValueError(
+                f"Перевизначення має містити 4 варіанти: "
+                f"{subject}/{level}: {override['question']}"
+            )
+        correct_index = override.get("correctIndex")
+        if not isinstance(correct_index, int) or not 0 <= correct_index < 4:
+            raise ValueError(
+                f"Некоректний correctIndex у перевизначенні: "
+                f"{subject}/{level}: {override['question']}"
+            )
+        matches[0]["options"] = list(override["options"])
+        matches[0]["correctIndex"] = correct_index
+
+
 def balance_options(questions, subject, level):
     """Рівномірно розподіляє правильні відповіді між A/B/C/D без зміни змісту."""
     offset = sum(ord(char) for char in f"{subject}/{level}") % 4
@@ -230,6 +264,7 @@ def main():
         if bank[subject][level]: raise ValueError(f"Дубль набору тестів: {subject}/{level}")
         parsed = parse_docx(path)
         apply_clinical_corrections(parsed, subject, level)
+        apply_answer_length_review_overrides(parsed, subject, level)
         bank[subject][level] = balance_options(parsed, subject, level)
         print(f"OK: {path.relative_to(ROOT)} — {len(bank[subject][level])} питань")
     missing = [(s, l) for s in sorted(SUBJECTS) for l in LEVELS.values() if len(bank[s][l]) != 50]
