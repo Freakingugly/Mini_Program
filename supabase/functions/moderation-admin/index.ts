@@ -302,14 +302,19 @@ Deno.serve(async (req: Request) => {
 
   if (action === "list_audit") {
     const denied = staffRequired(); if (denied) return denied;
-    const [{ data: events, error: eventsError }, { data: roleEvents, error: roleEventsError }] = await Promise.all([
-      db.from("moderation_audit").select("*").order("created_at", { ascending: false }).limit(100),
-      db.from("preassigned_role_audit").select("*").order("created_at", { ascending: false }).limit(100),
-    ]);
-    if (eventsError || roleEventsError) return reply(500, { error: "Could not load audit log" });
+    const eventsResult = await db.from("moderation_audit").select("*")
+      .order("created_at", { ascending: false }).limit(100);
+    if (eventsResult.error) return reply(500, { error: "Could not load audit log" });
+    let roleEvents: any[] = [];
+    if (isAdmin) {
+      const roleResult = await db.from("preassigned_role_audit").select("*")
+        .order("created_at", { ascending: false }).limit(100);
+      if (roleResult.error) return reply(500, { error: "Could not load audit log" });
+      roleEvents = roleResult.data || [];
+    }
     const combined = [
-      ...(events || []),
-      ...(roleEvents || []).map((event: any) => ({
+      ...(eventsResult.data || []),
+      ...roleEvents.map((event: any) => ({
         ...event, actor_id: event.actor_id, action: event.action,
         details: { ...(event.details || {}), assignment_id: event.assignment_id, target_user_id: event.target_user_id },
       })),
