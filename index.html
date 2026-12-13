@@ -20300,7 +20300,9 @@
       state.timerInterval = setInterval(() => {
         state.elapsedSeconds += 1;
         document.getElementById("quiz-timer").textContent = `⏱ ${formatTime(state.elapsedSeconds)}`;
-        saveQuizProgress();
+        // Не серіалізуємо весь тест і не надсилаємо upsert у Supabase щосекунди.
+        // Відповіді та переходи між питаннями зберігаються одразу в saveQuizProgress().
+        if (state.elapsedSeconds % 10 === 0) saveQuizProgress();
       }, 1000);
     }
 
