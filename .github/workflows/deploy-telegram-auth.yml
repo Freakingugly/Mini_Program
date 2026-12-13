@@ -24,7 +24,7 @@ jobs:
             echo "::error::Missing GitHub Actions secret SUPABASE_ACCESS_TOKEN"
             exit 1
           fi
-          supabase functions deploy telegram-auth --project-ref ispgwamqnlkqlnjpxtuo --yes
+          supabase functions deploy telegram-auth --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes
           supabase functions deploy teacher-role --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes
           supabase functions deploy teacher-tests --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes
           supabase functions deploy submit-test-attempt --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes
