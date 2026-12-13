@@ -53,6 +53,20 @@ if (!switcher || !/style\.removeProperty\(["']display["']\)/.test(switcher[1])) 
   fail("Screen navigation must clear inline display styles before activating a screen.");
 } else pass("Screen navigation clears conflicting inline display styles.");
 
+const baseNav = html.match(/\.home-bottom-nav\\s*\\{([^}]*)\\}/);
+const teacherNav = html.match(/\.home-bottom-nav\\.has-teacher\\s*\\{([^}]*)\\}/);
+if (!baseNav || !/repeat\\(4,/.test(baseNav[1])) fail("The standard bottom navigation must have four columns.");
+else pass("Standard bottom navigation has four columns.");
+if (!teacherNav || !/repeat\\(5,/.test(teacherNav[1])) fail("Teacher bottom navigation must have five columns.");
+else pass("Teacher bottom navigation has five columns.");
+
+const teacherRefresh = html.match(/async function refresh\\(\\)\\s*\\{([\\s\\S]*?)\\n\\}/);
+if (!teacherRefresh || !/approvedTeacher/.test(teacherRefresh[1]) ||
+    !/teacher-dashboard["']\\)\\.hidden=!approvedTeacher/.test(teacherRefresh[1]) ||
+    !/setTeacherNav\\(approvedTeacher\\|\\|\\(authenticated&&teacherMode\\)\\)/.test(teacherRefresh[1])) {
+  fail("Teacher applicants must not receive the approved teacher dashboard.");
+} else pass("Teacher application and approved dashboard access are separated.");
+
 if (html.includes("SUPABASE_SERVICE_ROLE_KEY") || html.includes("TELEGRAM_BOT_TOKEN")) {
   fail("A server-only secret name appears in the browser application.");
 } else pass("No server-only secret names are exposed in index.html.");
