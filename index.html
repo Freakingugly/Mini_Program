@@ -21296,6 +21296,19 @@
     try { if(localStorage.getItem(REGISTRATION_COMPLETE_KEY)==="1") switchScreen("screen-home"); } catch(_) {}
     updateRegistrationScreen();
 
+    // Посилання викладача може одразу відкрити тест: ?test=<share_token> або ?share=<share_token>.
+    telegramAuthPromise.then(() => {
+      const params = new URLSearchParams(window.location.search);
+      const linkedTest = params.get("test") || params.get("share");
+      if (!linkedTest) return;
+      if (window.medicalAuthState?.status !== "authenticated") {
+        window.medicalAccessMode = "guest";
+        try { localStorage.setItem("medical_access_mode_v1", "guest"); localStorage.setItem(REGISTRATION_COMPLETE_KEY, "1"); } catch (_) {}
+      }
+      switchScreen("screen-home");
+      loadCustomTestByCode(linkedTest);
+    });
+
     /* Перший рендер головного меню */
     renderHomeMenu();
     updateResumeButton();
