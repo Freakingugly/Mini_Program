@@ -197,8 +197,8 @@ const moderationActions = ["list_users", "set_role", "set_status", "report", "li
 if (moderationActions.some((action) => !moderationFunction.includes('action === "' + action + '"'))) {
   fail("The moderation Edge Function is missing one or more required actions.");
 } else pass("Moderation Edge Function exposes the required server-validated actions.");
-if (!moderationFunction.includes('roles.includes("admin")') ||
-    !moderationFunction.includes('roles.includes("moderator")') ||
+if (!moderationFunction.includes('actorRoles.includes("admin")') ||
+    !moderationFunction.includes('actorRoles.includes("moderator")') ||
     !moderationFunction.includes("last administrator role cannot be removed") ||
     !moderationFunction.includes("Moderators cannot suspend administrators or moderators")) {
   fail("Role hierarchy or administrator-protection checks are missing.");
@@ -207,6 +207,15 @@ if (!supabaseConfig.includes("[functions.moderation-admin]\nverify_jwt = false")
     !deployWorkflow.includes("supabase functions deploy moderation-admin --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes")) {
   fail("The moderation Edge Function is missing from Supabase configuration or deployment.");
 } else pass("Moderation Edge Function is configured and included in deployment.");
+const teacherTestsFunction = fs.readFileSync(path.join(root, "supabase/functions/teacher-tests/index.ts"), "utf8");
+if (!teacherTestsFunction.includes("moderation_status") ||
+    !teacherTestsFunction.includes("cannot be published")) {
+  fail("Teacher test publishing must respect moderation restrictions.");
+} else pass("Teacher publishing cannot bypass test moderation.");
+if (!moderationMigration.includes("t.moderation_status = 'active'") ||
+    !moderationMigration.includes("create or replace function public.get_published_test")) {
+  fail("The public test RPC must reject tests restricted by moderation.");
+} else pass("Public test delivery excludes tests restricted by moderation.");
 if (!html.includes('id="btn-admin-moderation"') ||
     !html.includes("window.medicalOpenAdminUsers") ||
     !html.includes("window.medicalOpenModeration") ||
