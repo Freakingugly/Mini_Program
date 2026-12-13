@@ -179,3 +179,21 @@ if (failures.length) {
 } else {
   console.log("All application smoke checks passed.");
 }
+
+const learningMigration = fs.readFileSync(path.join(root, "supabase/migrations/202612130003_learning_sync.sql"), "utf8");
+const learningRequirements = [
+  "create table if not exists public.quiz_attempts",
+  "create table if not exists public.quiz_progress",
+  "alter table public.quiz_attempts enable row level security",
+  "alter table public.quiz_progress enable row level security",
+  "public.is_active_user()",
+  "quiz_attempts_user_client_id_unique",
+];
+const missingLearningRequirements = learningRequirements.filter((item) => !learningMigration.includes(item));
+if (missingLearningRequirements.length) fail("Learning sync migration is missing required tables, RLS, or idempotency constraints.");
+else pass("Learning history and progress tables have RLS, active-user policies, and idempotency.");
+
+if (!html.includes('from("quiz_attempts")') || !html.includes('from("quiz_progress")') ||
+    !html.includes("learningStorageKey") || !html.includes('addEventListener("medical-auth-ready", syncLearningData)')) {
+  fail("The browser app is missing account-scoped Supabase learning synchronization.");
+} else pass("The browser app synchronizes account-scoped quiz history and progress.");
