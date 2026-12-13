@@ -19938,45 +19938,81 @@
         nameEl.textContent="Профіль Telegram";handleEl.textContent=(tg&&tg.initData)?"Готовий до входу через Telegram":"Відкрий застосунок через Telegram";statusEl.textContent=(tg&&tg.initData)?"Обери роль або увійди як гість":"Для входу через Telegram відкрий Mini App у боті";button.disabled=!(tg&&tg.initData);
       }
     }
+    function activateAppScreen(screenId){
+      const target=document.getElementById(screenId);
+      if(!target) return false;
+      document.querySelectorAll(".screen").forEach(el=>{
+        el.classList.remove("active");
+        el.style.display="none";
+        el.setAttribute("aria-hidden","true");
+      });
+      target.hidden=false;
+      target.removeAttribute("hidden");
+      target.style.display="flex";
+      target.classList.add("active");
+      target.setAttribute("aria-hidden","false");
+      document.body.dataset.currentScreen=screenId;
+      window.scrollTo(0,0);
+      return true;
+    }
+
     async function completeRegistration(){
       const button=document.getElementById("btn-registration-continue"),status=document.getElementById("registration-auth-status");
-      button.disabled=true;status.textContent="Перевіряємо вхід…";
-      try { if(localStorage.getItem(MANUAL_LOGOUT_KEY)==="1"){localStorage.removeItem(MANUAL_LOGOUT_KEY);window.medicalAuthState.status="initializing";telegramAuthPromise=initializeTelegramAuth();} } catch (_) {}
-      if(window.medicalAuthState?.status==="initializing")await telegramAuthPromise;
-      if(window.medicalAuthState?.status!=="authenticated"){
-        status.textContent="Не вдалося підтвердити Telegram. Закрий і знову відкрий Mini App у боті.";button.disabled=true;return;
-      }
-      try{localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1")}catch(_){}
-      haptic("success");showToast("Вхід успішний! Вітаємо в застосунку.");updateRegistrationScreen();
-      let wantsTeacher=window.medicalLoginMode==="teacher";
-      try{wantsTeacher=wantsTeacher||localStorage.getItem("medical_teacher_mode_v1")==="1"}catch(_){}
-      window.medicalLoginMode=null;
-      if(wantsTeacher){
-        try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){}
-        const teacherScreen=document.getElementById("screen-teacher");
-        if(typeof window.medicalOpenTeacherScreen==="function"){
-          window.medicalOpenTeacherScreen();
-        }else if(teacherScreen){
-          document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));
-          teacherScreen.classList.add("active");
-          document.body.dataset.currentScreen="screen-teacher";
-          window.scrollTo(0,0);
-        }else{
-          status.textContent="Вхід виконано, але кабінет викладача не завантажився. Оновіть застосунок.";
-          button.disabled=false;return;
+      const teacherButton=document.getElementById("btn-login-teacher");
+      if(button)button.disabled=true;
+      if(teacherButton)teacherButton.disabled=true;
+      if(status)status.textContent="Перевіряємо вхід…";
+      try {
+        if(localStorage.getItem(MANUAL_LOGOUT_KEY)==="1"){
+          localStorage.removeItem(MANUAL_LOGOUT_KEY);
+          window.medicalAuthState.status="initializing";
+          telegramAuthPromise=initializeTelegramAuth();
         }
-        // Повторно перевіряємо активний екран після завершення синхронної ініціалізації.
-        requestAnimationFrame(()=>{
-          const target=document.getElementById("screen-teacher");
-          if(target&&!target.classList.contains("active")){
-            document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));
-            target.classList.add("active");
-            document.body.dataset.currentScreen="screen-teacher";
+      } catch (_) {}
+      try {
+        if(window.medicalAuthState?.status==="initializing" && telegramAuthPromise) await telegramAuthPromise;
+        if(window.medicalAuthState?.status!=="authenticated"){
+          if(status)status.textContent="Не вдалося підтвердити Telegram. Закрий і знову відкрий Mini App у боті.";
+          if(button)button.disabled=!(tg&&tg.initData);
+          if(teacherButton)teacherButton.disabled=false;
+          return;
+        }
+        try{localStorage.setItem(REGISTRATION_COMPLETE_KEY,"1")}catch(_){}
+        haptic("success");
+        showToast("Вхід успішний! Вітаємо в застосунку.");
+        updateRegistrationScreen();
+
+        let wantsTeacher=window.medicalLoginMode==="teacher";
+        try{wantsTeacher=wantsTeacher||localStorage.getItem("medical_teacher_mode_v1")==="1"}catch(_){}
+        window.medicalLoginMode=null;
+
+        const destination=wantsTeacher?"screen-teacher":"screen-home";
+        if(wantsTeacher){try{localStorage.setItem("medical_teacher_mode_v1","1")}catch(_){}}
+        else{try{localStorage.removeItem("medical_teacher_mode_v1")}catch(_){}}
+
+        // Перемикаємо екран напряму: не залежимо від порядку ініціалізації
+        // кабінету викладача чи його фонових запитів.
+        const activate=()=>{
+          const ok=activateAppScreen(destination);
+          if(!ok && wantsTeacher){
+            const fallback=activateAppScreen("screen-home");
+            if(status)status.textContent=fallback
+              ?"Вхід виконано. Кабінет викладача ще завантажується — відкрийте його через нижню навігацію."
+              :"Вхід виконано, але не вдалося відкрити головний екран. Оновіть застосунок.";
           }
-        });
-      }else{
-        try{localStorage.removeItem("medical_teacher_mode_v1")}catch(_){}
-        switchScreen("screen-home");
+        };
+        activate();
+        requestAnimationFrame(activate);
+        setTimeout(activate,120);
+        setTimeout(activate,500);
+        if(wantsTeacher && typeof window.medicalOpenTeacherScreen==="function"){
+          setTimeout(()=>{try{window.medicalOpenTeacherScreen()}catch(error){console.error("Teacher screen init:",error)}},550);
+        }
+      } catch(error) {
+        console.error("Registration completion failed:",error);
+        if(status)status.textContent="Вхід підтверджено, але сталася помилка переходу. Спробуй оновити застосунок.";
+        if(button)button.disabled=false;
+        if(teacherButton)teacherButton.disabled=false;
       }
     }
 
