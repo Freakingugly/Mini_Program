@@ -1614,6 +1614,9 @@
       <p class="registration-footnote">Твій Telegram-акаунт використовується для безпечного входу. Пароль створюється автоматично — вводити його не потрібно.</p>
     </section>
 
+    <!-- Екран викладача створюється в основному контейнері заздалегідь, щоб навігація не залежала від пізньої ініціалізації скрипту. -->
+    <section id="screen-teacher" class="screen" aria-hidden="true"></section>
+
     <!-- ==================== ЕКРАН 1: ГОЛОВНЕ МЕНЮ ==================== -->
     
     <section id="screen-home" class="screen home-screen">
@@ -21613,9 +21616,9 @@ function updateAccountType(){
 updateAccountType();
 const admin=$("screen-admin");
 if(admin){const sec=document.createElement("section");sec.className="teacher-section";sec.id="teacher-admin-requests";sec.innerHTML='<h3>🎓 Заявки на роль викладача</h3><div id="teacher-admin-list" class="teacher-muted">Завантаження…</div>';const intro=admin.querySelector(".admin-panel-intro");if(intro)intro.insertAdjacentElement("afterend",sec);else admin.appendChild(sec);}
-const screen=document.createElement("section");screen.id="screen-teacher";screen.className="screen";
+const screen=$("screen-teacher")||document.createElement("section");screen.id="screen-teacher";screen.className="screen";
 screen.innerHTML='<div class="topbar"><button class="icon-back-btn" id="teacher-back" type="button">‹</button><div class="topbar-center"><div class="topbar-title">Кабінет викладача</div><div class="topbar-subtitle">Створення тестів і результати</div></div><div style="width:36px"></div></div><div class="teacher-screen"><section class="teacher-section" id="teacher-apply-section"><h3>Заявка на роль викладача</h3><p class="teacher-muted">Опишіть, для чого вам потрібен кабінет викладача. Адміністратор розгляне заявку.</p><textarea class="teacher-field" id="teacher-apply-message" rows="3" maxlength="1000" placeholder="Наприклад: хочу створювати тести для студентів."></textarea><button class="teacher-primary" id="teacher-apply-btn">Подати заявку</button><div id="teacher-apply-status" class="teacher-muted"></div></section><div id="teacher-dashboard" hidden><section class="teacher-section"><h3>➕ Створити тест</h3><label class="teacher-muted">Назва тесту</label><input class="teacher-field" id="teacher-test-title" maxlength="160" placeholder="Назва тесту"><label class="teacher-muted">Опис</label><textarea class="teacher-field" id="teacher-test-description" rows="2" maxlength="2000"></textarea><label class="teacher-muted">Час у секундах (необов'язково)</label><input class="teacher-field" id="teacher-test-time" type="number" min="60" max="86400" placeholder="1800"><label><input type="checkbox" id="teacher-test-guests" checked> Дозволити гостям</label><div id="teacher-question-list"></div><button class="teacher-secondary" id="teacher-add-question">＋ Додати запитання</button><button class="teacher-primary" id="teacher-create-test">Зберегти тест</button><div id="teacher-create-status" class="teacher-muted"></div></section><section class="teacher-section"><h3>📋 Мої тести</h3><div id="teacher-tests-list" class="teacher-muted">Завантаження…</div></section></div></div>';
-(document.querySelector(".app-shell")||document.body).appendChild(screen);
+if(!screen.isConnected)(document.querySelector(".app-shell")||document.body).appendChild(screen);
 let qid=0;
 function addQuestion(){if(qid>=100)return;const n=qid++,el=document.createElement("div");el.className="teacher-question";el.dataset.q=n;let html='<strong>Запитання '+(n+1)+'</strong><input class="teacher-field tq-prompt" maxlength="2000" placeholder="Текст запитання"><div class="teacher-muted">Позначте правильну відповідь</div>';for(let i=0;i<4;i++)html+='<label><input type="radio" name="correct-'+n+'" value="'+i+'" '+(i===0?"checked":"")+'> Правильний варіант '+(i+1)+'</label><input type="text" class="tq-option" maxlength="500" placeholder="Варіант '+(i+1)+'">';html+='<button class="teacher-danger tq-remove" type="button">Видалити</button>';el.innerHTML=html;$("teacher-question-list").appendChild(el);}
 function collect(){return Array.from(document.querySelectorAll("#teacher-question-list .teacher-question")).map(el=>({prompt:el.querySelector(".tq-prompt").value.trim(),options:Array.from(el.querySelectorAll(".tq-option")).map(x=>x.value.trim()),correct_index:Number((el.querySelector("input[type=radio]:checked")||{}).value||0)}));}
@@ -21630,7 +21633,7 @@ async function refresh(){
  $("teacher-apply-section").hidden=teacher;$("teacher-dashboard").hidden=!teacher;
  if(teacher){try{await loadTests();}catch(e){console.error("Не вдалося завантажити тести викладача:",e);}}
 }
-function openTeacherScreen(){const target=$("screen-teacher");if(!target){toast("Кабінет викладача ще завантажується. Перезапустіть застосунок.");return;}document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));target.classList.add("active");document.body.dataset.currentScreen="screen-teacher";window.scrollTo(0,0);refresh();}
+function openTeacherScreen(){const target=$("screen-teacher");if(!target){toast("Не вдалося знайти екран викладача. Перейдіть на головну сторінку.");const home=$("screen-home");if(home){document.querySelectorAll(".screen").forEach(el=>el.classList.remove("active"));home.classList.add("active");document.body.dataset.currentScreen="screen-home";}return;}document.querySelectorAll(".screen").forEach(el=>{el.classList.remove("active");el.style.display="";});target.hidden=false;target.removeAttribute("hidden");target.style.display="flex";target.classList.add("active");target.setAttribute("aria-hidden","false");document.body.dataset.currentScreen="screen-teacher";window.scrollTo(0,0);refresh();}
 window.medicalOpenTeacherScreen=openTeacherScreen;
 window.addEventListener("medical-auth-ready",refresh);
 window.addEventListener("medical-auth-state-updated",refresh);
