@@ -10,7 +10,7 @@
 - `has_role`, `has_permission` та `is_active_user` використовуються RLS-політиками. Прямий виклик для `anon` заборонено.
 - Тригерні функції не мають прямих прав EXECUTE для `anon` та `authenticated`.
 - Клієнтські права на таблиці обмежені потрібними операціями. `TRUNCATE`, `TRIGGER` та `REFERENCES` не надаються ролям браузера.
-- Ключ `service_role` не можна додавати до `index.html), Telegram Mini App або іншого публічного коду.
+- Ключ `service_role` не можна додавати до `index.html`, Telegram Mini App або іншого публічного коду.
 
 ## SQL-міграції
 
