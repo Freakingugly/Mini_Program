@@ -1552,6 +1552,23 @@
     .custom-answer{display:flex;gap:10px;align-items:flex-start;padding:11px;margin:7px 0;border:1px solid var(--pill-inactive);border-radius:12px}
     .custom-answer input{margin-top:4px;accent-color:#FF9A45}
     .custom-test-error{color:#c0392b;font-size:13px;margin-top:10px}
+
+    /* Єдина логіка нижньої навігації для всіх тем оформлення */
+    .home-bottom-nav { display:none; z-index:100; }
+    body[data-current-screen="screen-home"] .home-bottom-nav,
+    body[data-current-screen="screen-profile"] .home-bottom-nav,
+    body[data-current-screen="screen-library"] .home-bottom-nav,
+    body[data-current-screen="screen-favorites"] .home-bottom-nav,
+    body[data-current-screen="screen-teacher"] .home-bottom-nav { display:grid !important; }
+    .home-nav-item[hidden] { display:none !important; }
+    .home-bottom-nav.has-teacher { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    body[data-current-screen="screen-home"] #screen-home,
+    body[data-current-screen="screen-profile"] #screen-profile,
+    body[data-current-screen="screen-library"] #screen-library,
+    body[data-current-screen="screen-favorites"] #screen-favorites,
+    body[data-current-screen="screen-teacher"] #screen-teacher {
+      padding-bottom:calc(112px + var(--tg-safe-bottom));
+    }
   </style>
 </head>
 <body>
