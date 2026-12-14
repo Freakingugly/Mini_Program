@@ -78,9 +78,10 @@ Deno.serve(async (req: Request) => {
 
   const { data: test, error: testError } = await admin
     .from("custom_tests")
-    .select("id, questions, is_published, allow_guest, allow_account, time_limit_seconds")
+    .select("id, questions, is_published, moderation_status, allow_guest, allow_account, time_limit_seconds")
     .eq("share_token", token)
     .eq("is_published", true)
+    .eq("moderation_status", "active")
     .maybeSingle();
 
   if (testError) return json(500, { error: "Could not load test" });
