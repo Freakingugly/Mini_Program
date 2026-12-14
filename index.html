@@ -1604,7 +1604,8 @@
     body[data-current-screen="screen-teacher"] #screen-teacher {
       padding-bottom:calc(112px + var(--tg-safe-bottom));
     }
-  /* У режимі проходження тесту вибраний варіант не має окремого стилю. */
+  .option-btn.selected { border-color: #d69a42; background: rgba(214,154,66,.12); }
+.option-btn.selected .option-icon { opacity: 1; }
 </style>
 </head>
 <body>
@@ -2888,7 +2889,7 @@
       state.answeredCurrent = true;
       document.querySelectorAll("#quiz-options-list .option-btn").forEach((btn, idx) => {
         btn.disabled = true;
-        // Не підсвічуємо вибраний варіант: усі відповіді мають однаковий вигляд.
+        if (idx === selectedUiIndex) { btn.classList.add("selected"); btn.querySelector(".option-icon").textContent = "•"; }
       });
       document.getElementById("btn-next-question").classList.remove("hidden");
     }
@@ -2950,7 +2951,7 @@
       state.userAnswers.push({ questionIndex: state.currentIndex, selectedIndex: selectedOriginalIndex, selectedUiIndex: selectedIdx });
       document.querySelectorAll("#quiz-options-list .option-btn").forEach((btn, idx) => {
         btn.disabled = true;
-        // Не показуємо візуальну підказку, який варіант обрав користувач.
+        if (idx === selectedIdx) { btn.classList.add("selected"); btn.querySelector(".option-icon").textContent = "•"; }
       });
       document.getElementById("btn-next-question").classList.remove("hidden");
       saveQuizProgress();
