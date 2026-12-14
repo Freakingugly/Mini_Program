@@ -3879,8 +3879,9 @@
         });
         const lines = String(result.data.text||"").split(/\r?\n/).map(line=>line.replace(/\s+/g," ").trim()).filter(line=>line.length>=4);
         const upperRatio = line => {
-          const letters=line.replace(/[^А-ЯІЇЄҐA-Z]/g,"");
-          return letters.length ? (letters.match(/[А-ЯІЇЄҐA-Z]/g)||[]).length/letters.length : 0;
+          const letters=line.replace(/[^А-Яа-яІіЇїЄєҐґA-Za-z]/g,"");
+          const upper=letters.replace(/[^А-ЯІЇЄҐA-Z]/g,"");
+          return letters.length ? upper.length/letters.length : 0;
         };
         const titleIndex = lines.findIndex((line,index)=>index<18 && line.length>=7 && upperRatio(line)>.72 && line.split(" ").length>=2);
         let detected = "";
