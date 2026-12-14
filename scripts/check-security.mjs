@@ -13,6 +13,7 @@ const indexes = read("supabase/migrations/202612140003_index_foreign_key_columns
 const roleLockdown = read("supabase/migrations/202612140004_lock_down_role_and_moderation_writes.sql");
 const ownerMigration = read("supabase/migrations/202612140005_immutable_root_owner.sql");
 const moderation = read("supabase/functions/moderation-admin/index.ts");
+const learningMigration = read("supabase/migrations/202612140006_learning_stats_integrity.sql");
 
 check(submit.includes('.eq("moderation_status", "active")'), "Submission endpoint must reject hidden/removed tests.");
 check(submit.includes('.eq("is_published", true)'), "Submission endpoint must require published tests.");
@@ -35,6 +36,12 @@ check(moderation.includes("Only the root owner can change an administrator accou
 check(moderation.includes("Only the root owner can preassign administrator roles"), "Only the root owner may preassign admin roles.");
 
 
+
+check(learningMigration.includes("quiz_attempts_total_count_limit_check") && learningMigration.includes("quiz_attempts_mistakes_limit_check"), "Quiz history must enforce bounded question counts and mistake payloads.");
+check(learningMigration.includes("revoke update, delete on table public.quiz_attempts from anon, authenticated"), "Users must not rewrite or delete submitted quiz history.");
+check(learningMigration.includes("validate_quiz_progress_snapshot") && learningMigration.includes("statement_timestamp()"), "Resume snapshots must be structurally validated and use server timestamps.");
+check(learningMigration.includes("validate_quiz_attempt_timestamp"), "Quiz attempt completion timestamps must reject future values.");
+check(learningMigration.includes("self-reported learning history"), "Quiz history must be documented as self-reported rather than verified.");
 check(deploy.includes('supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --yes') && !deploy.includes('supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt'), "Deployment workflow must preserve JWT verification for account reset.");
 
 let failed = false;
