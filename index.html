@@ -192,6 +192,22 @@
       gap: 11px;
     }
 
+    .mix-feedback-control {
+      margin-top: 12px; padding: 12px 11px; border: 1px solid var(--pill-border, rgba(255,255,255,.8));
+      border-radius: 17px; background: rgba(255,255,255,.78); display: flex; align-items: center;
+      justify-content: space-between; gap: 9px; cursor: pointer;
+    }
+    .mix-feedback-control[hidden] { display: none; }
+    .mix-feedback-copy { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .mix-feedback-copy strong { font-size:12px; color:var(--text-main); }
+    .mix-feedback-copy small { font-size:10px; line-height:1.3; color:var(--text-muted); }
+    .mix-feedback-control input { position:absolute; opacity:0; width:1px; height:1px; }
+    .mix-feedback-switch { width:39px; height:23px; flex:0 0 39px; border-radius:999px; background:#b8c4d2; position:relative; transition:background .18s ease; }
+    .mix-feedback-switch::after { content:""; position:absolute; width:17px; height:17px; left:3px; top:3px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.18); transition:transform .18s ease; }
+    .mix-feedback-control input:checked + .mix-feedback-switch { background:var(--theme-accent, #4b9ee8); }
+    .mix-feedback-control input:checked + .mix-feedback-switch::after { transform:translateX(16px); }
+    .mix-feedback-control input:focus-visible + .mix-feedback-switch { outline:2px solid var(--theme-accent, #4b9ee8); outline-offset:3px; }
+
     .diff-card {
       width: 100%;
       min-height: 88px;
@@ -1702,7 +1718,13 @@
       <div class="home-section-heading"><div><h2>Обери предмет</h2><p>З чого почнемо сьогодні?</p></div><span class="home-section-symbol">✧</span></div>
       <div class="columns-grid">
         <div><div class="col-header subject-head">Предмет</div><div id="subjects-container" class="subject-list"></div></div>
-        <div><div class="col-header diff-head">Складність</div><div id="difficulties-container" class="diff-list"></div></div>
+        <div><div class="col-header diff-head">Складність</div><div id="difficulties-container" class="diff-list"></div>
+          <label id="mix-feedback-control" class="mix-feedback-control" hidden>
+            <span class="mix-feedback-copy"><strong>Миттєвий розбір</strong><small>Показувати правильність і пояснення після кожної відповіді</small></span>
+            <input id="mix-instant-feedback" type="checkbox" aria-label="Увімкнути миттєвий розбір відповідей">
+            <span class="mix-feedback-switch" aria-hidden="true"></span>
+          </label>
+        </div>
       </div>
 
       <div class="start-cta-wrap">
@@ -2171,6 +2193,8 @@
       submitting: false,
       currentIndex: 0,
       answeredCurrent: false,
+      checkingAnswer: false,
+      instantFeedbackEnabled: false,
       userAnswers: [], // { questionIndex, selectedIndex, selectedUiIndex }
       mistakes: [],
       currentMistakeIndex: 0,
@@ -2527,6 +2551,8 @@
         diffsWrap.appendChild(card);
       });
 
+      document.getElementById("mix-feedback-control").hidden = state.selectedDifficulty.id !== "mix";
+      document.getElementById("mix-instant-feedback").checked = state.instantFeedbackEnabled;
       document.getElementById("selection-label").textContent =
         `${state.selectedSubject.label} • ${state.selectedDifficulty.short}`;
       renderHomeProgress();
@@ -2816,6 +2842,7 @@
         userAnswers: state.userAnswers,
         mistakes: state.mistakes,
         elapsedSeconds: state.elapsedSeconds,
+        instantFeedbackEnabled: state.instantFeedbackEnabled,
         savedAt: Date.now()
       };
       try {
@@ -2875,22 +2902,33 @@
       state.userAnswers = Array.isArray(progress.userAnswers) ? progress.userAnswers : [];
       state.mistakes = Array.isArray(progress.mistakes) ? progress.mistakes : [];
       state.elapsedSeconds = Number(progress.elapsedSeconds) || 0;
+      state.instantFeedbackEnabled = progress.instantFeedbackEnabled === true;
       renderHomeMenu();
       renderQuestion();
       if (progress.answeredCurrent) {
         const answer = state.userAnswers.find(item => item.questionIndex === state.currentIndex);
-        if (answer) restoreAnsweredQuestion(Number.isInteger(answer.selectedUiIndex) ? answer.selectedUiIndex : answer.selectedIndex);
+        if (answer) restoreAnsweredQuestion(Number.isInteger(answer.selectedUiIndex) ? answer.selectedUiIndex : answer.selectedIndex, answer);
       }
       startTimer(false);
       switchScreen("screen-quiz");
     }
 
-    function restoreAnsweredQuestion(selectedUiIndex) {
+    function restoreAnsweredQuestion(selectedUiIndex, answer = {}) {
       state.answeredCurrent = true;
       document.querySelectorAll("#quiz-options-list .option-btn").forEach((btn, idx) => {
         btn.disabled = true;
-        if (idx === selectedUiIndex) { btn.classList.add("selected"); btn.querySelector(".option-icon").textContent = "•"; }
+        if (idx === selectedUiIndex) {
+          btn.classList.add("selected");
+          if (typeof answer.isCorrect === "boolean") {
+            btn.classList.add(answer.isCorrect ? "correct" : "wrong");
+            btn.querySelector(".option-icon").textContent = answer.isCorrect ? "✓" : "×";
+          } else btn.querySelector(".option-icon").textContent = "•";
+        }
       });
+      if (typeof answer.isCorrect === "boolean") {
+        document.getElementById("quiz-explanation-text").textContent = cleanExplanation(answer.explanation) || "Для цього запитання пояснення відсутнє.";
+        document.getElementById("quiz-explanation").classList.add("visible");
+      }
       document.getElementById("btn-next-question").classList.remove("hidden");
     }
 
@@ -2942,17 +2980,47 @@
         state.currentIndex === total - 1 ? "Завершити тест" : "Наступне питання";
     }
 
-    function handleSelectOption(selectedIdx) {
-      if (state.answeredCurrent) return;
+    async function handleSelectOption(selectedIdx) {
+      if (state.answeredCurrent || state.checkingAnswer) return;
       state.answeredCurrent = true;
       const q = state.questions[state.currentIndex];
       const selectedOriginalIndex = q.optionOrder?.[selectedIdx] ?? selectedIdx;
       haptic("light");
-      state.userAnswers.push({ questionIndex: state.currentIndex, selectedIndex: selectedOriginalIndex, selectedUiIndex: selectedIdx });
-      document.querySelectorAll("#quiz-options-list .option-btn").forEach((btn, idx) => {
-        btn.disabled = true;
-        if (idx === selectedIdx) { btn.classList.add("selected"); btn.querySelector(".option-icon").textContent = "•"; }
-      });
+      const buttons = [...document.querySelectorAll("#quiz-options-list .option-btn")];
+      buttons.forEach(btn => { btn.disabled = true; });
+      if (state.selectedDifficulty.id === "mix" && state.instantFeedbackEnabled) {
+        state.checkingAnswer = true;
+        try {
+          const { data, error } = await supabaseClient.functions.invoke("verified-standard-quiz", {
+            body: { action: "check_answer", session_id: state.quizSessionId, question_index: q.bankIndex, selected_index: selectedOriginalIndex },
+            ...(state.quizAccessToken ? { headers: { Authorization: "Bearer " + state.quizAccessToken } } : {})
+          });
+          if (error || typeof data?.is_correct !== "boolean") throw new Error(data?.error || error?.message || "Не вдалося перевірити відповідь.");
+          state.userAnswers.push({
+            questionIndex: state.currentIndex, selectedIndex: selectedOriginalIndex, selectedUiIndex: selectedIdx,
+            isCorrect: data.is_correct, explanation: data.explanation || ""
+          });
+          buttons.forEach((btn, idx) => {
+            if (idx === selectedIdx) {
+              btn.classList.add("selected", data.is_correct ? "correct" : "wrong");
+              btn.querySelector(".option-icon").textContent = data.is_correct ? "✓" : "×";
+            }
+          });
+          document.getElementById("quiz-explanation-text").textContent =
+            cleanExplanation(data.explanation) || "Для цього запитання пояснення відсутнє.";
+          document.getElementById("quiz-explanation").classList.add("visible");
+        } catch (error) {
+          state.answeredCurrent = false;
+          buttons.forEach(btn => { btn.disabled = false; });
+          showToast(error?.message || "Не вдалося перевірити відповідь. Спробуй ще раз.");
+          return;
+        } finally { state.checkingAnswer = false; }
+      } else {
+        state.userAnswers.push({ questionIndex: state.currentIndex, selectedIndex: selectedOriginalIndex, selectedUiIndex: selectedIdx });
+        buttons.forEach((btn, idx) => {
+          if (idx === selectedIdx) { btn.classList.add("selected"); btn.querySelector(".option-icon").textContent = "•"; }
+        });
+      }
       document.getElementById("btn-next-question").classList.remove("hidden");
       saveQuizProgress();
     }
@@ -3812,6 +3880,10 @@
     document.getElementById("question-search-topic").addEventListener("change", renderQuestionSearch);
 
     initQuestionSearchFilters();
+    document.getElementById("mix-instant-feedback").addEventListener("change", event => {
+      state.instantFeedbackEnabled = event.target.checked;
+      haptic("light");
+    });
     document.getElementById("btn-start-test").addEventListener("click", startQuiz);
     document.getElementById("btn-resume-test").addEventListener("click", resumeQuiz);
     document.getElementById("btn-next-question").addEventListener("click", goNextQuestion);
