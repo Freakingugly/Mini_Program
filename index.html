@@ -2165,6 +2165,7 @@
       selectedDifficulty: DIFFICULTIES[0],
       questions: [],
       quizSessionId: null,
+      quizAccessToken: null,
       submitting: false,
       currentIndex: 0,
       answeredCurrent: false,
@@ -2651,8 +2652,11 @@
       try {
         await TEST_BANK_READY;
         if (!supabaseClient) throw new Error("З'єднання із сервером ще не готове.");
+        const { data: authData } = await supabaseClient.auth.getSession();
+        state.quizAccessToken = authData?.session?.access_token || null;
         const { data, error } = await supabaseClient.functions.invoke("verified-standard-quiz", {
-          body: { action: "start", subject_id: state.selectedSubject.id, difficulty_id: state.selectedDifficulty.id }
+          body: { action: "start", subject_id: state.selectedSubject.id, difficulty_id: state.selectedDifficulty.id },
+          ...(state.quizAccessToken ? { headers: { Authorization: "Bearer " + state.quizAccessToken } } : {})
         });
         if (error || !data?.session_id || !Array.isArray(data.questions) || !data.questions.length)
           throw new Error(data?.error || error?.message || "Сервер не видав тест.");
@@ -3381,8 +3385,12 @@
         const answers = state.userAnswers.map(answer => ({
           question_index: state.questions[answer.questionIndex]?.bankIndex, selected_index: answer.selectedIndex
         })).filter(answer => Number.isInteger(answer.question_index));
+        const { data: authData, error: authError } = await supabaseClient.auth.getSession();
+        const accessToken = authData?.session?.access_token || state.quizAccessToken;
+        if (authError && !accessToken) throw new Error("Сесія входу втрачена. Увійдіть знову, щоб безпечно зберегти результат.");
         const { data, error } = await supabaseClient.functions.invoke("verified-standard-quiz", {
-          body: { action: "submit", session_id: state.quizSessionId, answers }
+          body: { action: "submit", session_id: state.quizSessionId, answers },
+          ...(accessToken ? { headers: { Authorization: "Bearer " + accessToken } } : {})
         });
         if (error || !data?.result) throw new Error(data?.error || error?.message || "Сервер не повернув результат.");
         const result = data.result;
@@ -3417,7 +3425,7 @@
           mistakesBtn.classList.remove("hidden");
           document.getElementById("btn-review-mistakes-text").textContent = `Робота над помилками (${state.mistakes.length})`;
         } else mistakesBtn.classList.add("hidden");
-        state.quizSessionId = null; state.submitting = false;
+        state.quizSessionId = null; state.quizAccessToken = null; state.submitting = false;
         switchScreen("screen-results");
       } catch (error) {
         state.submitting = false;
