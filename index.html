@@ -2517,7 +2517,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "subject-pill" + (state.selectedSubject.id === subj.id ? " selected" : "");
-        const subjectIcons = {anatomy:"🦴",pharmacology:"💊",biochemistry:"🧪",physiology:"🫀",pathology:"🩺",microbiology:"🔬",therapy:"🩻",surgery:"⚕️"};
+        const subjectIcons = {anatomy:"🦴",pharmacology:"💊",biochemistry:"🧪",physiology:"🫀",pathology:"🩺",microbiology:"🔬",therapy:"🏥",surgery:"⚕️"};
         btn.textContent = (subjectIcons[subj.id] || "✚") + "  " + subj.label;
         btn.addEventListener("click", () => {
           haptic("light");
