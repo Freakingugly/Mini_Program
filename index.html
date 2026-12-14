@@ -2050,6 +2050,7 @@
         <label class="library-file-label" for="library-file-input">📎 Обрати файл з пристрою</label>
         <input id="library-file-input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.epub,.mobi,.fb2,.djvu,.azw,.azw3,.rtf,.odt,.odp,.txt" hidden>
         <div id="library-selected-file" class="library-help">Файл не обрано</div>
+        <div id="library-ocr-status" class="library-help" aria-live="polite"></div>
         <button id="btn-library-upload" class="library-primary-btn" type="button">Завантажити до бібліотеки</button>
         <div id="library-upload-progress" class="library-progress"></div>
       </div>
@@ -2116,6 +2117,8 @@
 
   <div id="toast" class="toast">Результат збережено!</div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
     /**
@@ -3851,11 +3854,67 @@
     });
     document.getElementById("btn-library-tab-shared").addEventListener("click", () => setLibraryMode("shared"));
     document.getElementById("btn-library-tab-personal").addEventListener("click", () => setLibraryMode("personal"));
-    document.getElementById("library-file-input").addEventListener("change", event => {
+    async function recognizePdfLibraryTitle(file) {
+      const status = document.getElementById("library-ocr-status");
+      const titleInput = document.getElementById("library-title-input");
+      if (!file || file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return;
+      if (!window.pdfjsLib || !window.Tesseract) {
+        status.textContent = "Автоматичне розпізнавання зараз недоступне. Назву можна ввести вручну.";
+        return;
+      }
+      status.textContent = "Розпізнаємо першу сторінку PDF…";
+      try {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({scale:2});
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+        await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+        status.textContent = "Розпізнаємо український текст…";
+        const result = await Tesseract.recognize(canvas,"ukr+eng",{
+          logger: message => {
+            if (message.status === "recognizing text") status.textContent = "Розпізнавання PDF… "+Math.round((message.progress||0)*100)+"%";
+          }
+        });
+        const lines = String(result.data.text||"").split(/\r?\n/).map(line=>line.replace(/\s+/g," ").trim()).filter(line=>line.length>=4);
+        const upperRatio = line => {
+          const letters=line.replace(/[^А-ЯІЇЄҐA-Z]/g,"");
+          return letters.length ? (letters.match(/[А-ЯІЇЄҐA-Z]/g)||[]).length/letters.length : 0;
+        };
+        const titleIndex = lines.findIndex((line,index)=>index<18 && line.length>=7 && upperRatio(line)>.72 && line.split(" ").length>=2);
+        let detected = "";
+        if (titleIndex >= 0) {
+          const title = lines[titleIndex].toLocaleLowerCase("uk").replace(/(^|[\s-])([а-яіїєґ])/gu,(m,p,c)=>p+c.toLocaleUpperCase("uk"));
+          const author = lines.slice(Math.max(0,titleIndex-2),titleIndex).reverse().find(line=>/[А-ЯІЇЄҐ][. ]+.*[А-ЯІЇЄҐ]/u.test(line) && line.length<90);
+          detected = author ? author+" — "+title : title;
+        } else {
+          detected = lines.slice(0,3).join(" ").slice(0,220);
+        }
+        if (detected && (!titleInput.value.trim() || titleInput.dataset.autoDetected==="true")) {
+          titleInput.value = detected.slice(0,240);
+          titleInput.dataset.autoDetected = "true";
+          status.textContent = "Назву розпізнано автоматично. Перевір її перед завантаженням.";
+        } else {
+          status.textContent = detected ? "Текст розпізнано, але назву вже введено вручну — не змінювали її." : "Не вдалося впевнено визначити назву. Введи її вручну.";
+        }
+      } catch (error) {
+        console.error("PDF title OCR failed:",error);
+        status.textContent = "Не вдалося розпізнати PDF. Назву можна ввести вручну.";
+      }
+    }
+    document.getElementById("library-file-input").addEventListener("change", async event => {
       const file = event.target.files && event.target.files[0];
+      const titleInput = document.getElementById("library-title-input");
+      const status = document.getElementById("library-ocr-status");
       document.getElementById("library-selected-file").textContent = file ? file.name + " • " + libraryFormatSize(file.size) : "Файл не обрано";
-      if (file && !document.getElementById("library-title-input").value.trim()) {
-        document.getElementById("library-title-input").value = file.name.replace(/\.[^.]+$/, "");
+      titleInput.dataset.autoDetected = "";
+      if (file && !titleInput.value.trim()) titleInput.value = file.name.replace(/\.[^.]+$/, "");
+      if (file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name))) {
+        titleInput.value = "";
+        await recognizePdfLibraryTitle(file);
+      } else {
+        status.textContent = "";
       }
     });
     document.getElementById("btn-library-upload").addEventListener("click", uploadLibraryDocument);
