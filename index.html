@@ -3356,9 +3356,11 @@
       const button = document.getElementById("btn-library-upload");
       const progress = document.getElementById("library-upload-progress");
       button.disabled = true; progress.textContent = "Завантаження файлу…"; progress.classList.add("visible");
+      let uploadStage = "Завантаження файлу до сховища";
       try {
         const {error:uploadError} = await supabaseClient.storage.from(LIBRARY_BUCKET).upload(path,file,{contentType:file.type || "application/octet-stream",upsert:false});
         if (uploadError) throw uploadError;
+        uploadStage = "Збереження запису в бібліотеці";
         const {error:insertError} = await supabaseClient.from("library_documents").insert({
           owner_id:auth.user.id, visibility, title, description, file_name:file.name,
           file_path:path, mime_type:file.type || "application/octet-stream", file_size:file.size
@@ -3376,8 +3378,9 @@
         await loadLibraryDocuments();
       } catch (error) {
         console.error("Library upload failed:", error);
-        progress.textContent = "Помилка завантаження. Перевірте формат, розмір і налаштування Supabase.";
-        showToast("Не вдалося завантажити документ");
+        const detail = error && (error.message || error.error_description || error.details) ? String(error.message || error.error_description || error.details) : "Невідома помилка";
+        progress.textContent = uploadStage + ": " + detail;
+        showToast("Не вдалося завантажити документ: " + detail.slice(0,110));
       } finally {
         button.disabled = false;
       }
