@@ -14,7 +14,7 @@ Deno.serve(async(req:Request)=>{
  let userId:string|null=null;
  const auth=req.headers.get("Authorization");
  if(auth){
-  const bearer=auth.replace(/^Bearer\\s+/i,"");
+  const bearer=auth.replace(/^Bearer\s+/i,"");
   const apiKey=req.headers.get("apikey")||"";
   // Supabase JS may use the public API key as its default Authorization header for guests.
   // Only a different bearer token is treated as a user JWT and validated.
