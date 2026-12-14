@@ -1586,6 +1586,7 @@
 
 
     .guest-entry-card{margin:14px 18px 20px;padding:18px;border:1px solid var(--pill-inactive);border-radius:20px;background:var(--card-white);box-shadow:0 8px 24px rgba(20,30,50,.06)}
+    .home-screen > .guest-entry-card{margin:0;width:100%}
     .guest-entry-card h3{margin:0 0 6px;font-size:17px;color:var(--text-main)}
     .guest-entry-card p{margin:0 0 13px;color:var(--text-muted);font-size:13px;line-height:1.45}
     .guest-code-row{display:flex;gap:8px}
@@ -1697,14 +1698,6 @@
         </div>
         <button id="btn-open-profile" class="profile-entry" type="button" aria-label="Відкрити профіль" title="Профіль">👩🏻‍⚕️</button>
       </header>
-      <section class="guest-entry-card" aria-label="Вхід до тесту за кодом">
-        <h3>Є код тесту від викладача?</h3>
-        <p>Введи код, щоб відкрити тест. Гість зможе пройти його без Telegram.</p>
-        <div class="guest-code-row">
-          <input id="guest-test-code" type="text" maxlength="128" autocomplete="off" placeholder="Введи код тесту" aria-label="Код тесту">
-          <button id="btn-guest-test-code" type="button">Перейти</button>
-        </div>
-      </section>
       <section class="home-progress-card" aria-label="Навчальна статистика">
         <div class="home-progress-heading"><div><span class="home-eyebrow">ТВІЙ РЕЗУЛЬТАТ</span><h2>Навчальний прогрес</h2></div><span class="home-progress-icon">✦</span></div>
         <div class="home-progress-metrics">
@@ -1732,6 +1725,14 @@
         <button id="btn-start-test" class="start-cta-btn" type="button"><span>Почати тестування</span><span aria-hidden="true">→</span></button>
         <button id="btn-resume-test" class="btn-gradient-pill hidden" type="button">Продовжити незавершений тест</button>
       </div>
+      <section class="guest-entry-card" aria-label="Вхід до тесту за кодом">
+        <h3>Є код тесту від викладача?</h3>
+        <p>Введи код, щоб відкрити тест. Гість зможе пройти його без Telegram.</p>
+        <div class="guest-code-row">
+          <input id="guest-test-code" type="text" maxlength="128" autocomplete="off" placeholder="Введи код тесту" aria-label="Код тесту">
+          <button id="btn-guest-test-code" type="button">Перейти</button>
+        </div>
+      </section>
       <button id="btn-open-question-search" class="home-search-btn" type="button"><span>⌕</span> Пошук запитань</button>
 
     </section>
