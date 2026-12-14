@@ -1945,7 +1945,7 @@
 
       <div class="profile-summary-grid">
         <div class="profile-summary"><strong id="profile-summary-tests">0</strong><span>Пройдено тестів</span></div>
-        <div class="profile-summary"><strong id="profile-summary-points">0</strong><span>Середній бал</span></div>
+        <div class="profile-summary"><strong id="profile-summary-points">0%</strong><span>Середній результат</span></div>
       </div>
       <button id="btn-profile-favorites" class="profile-favorites-card" type="button">
         <span class="profile-favorites-icon">🌟</span>
@@ -21125,10 +21125,10 @@
       document.getElementById("profile-total-time").textContent = formatTime(totalSeconds);
       document.getElementById("profile-total-attempts").textContent = history.length;
       document.getElementById("profile-summary-tests").textContent = history.length;
-      const average = history.length
-        ? Math.round(history.reduce((sum, a) => sum + (Number(a.points) || 0), 0) / history.length)
+      const averageScore = history.length
+        ? Math.round(history.reduce((sum, a) => sum + (Number(a.score) || 0), 0) / history.length)
         : 0;
-      document.getElementById("profile-summary-points").textContent = average;
+      document.getElementById("profile-summary-points").textContent = `${averageScore}%`;
       document.getElementById("profile-favorites-count").textContent = readFavorites().length;
       renderProfileAchievements(history);
 

@@ -22,6 +22,7 @@ check(teacher.includes('.eq("owner_id",uid).neq("moderation_status","removed")')
 check(teacher.includes('is_published:false'), "Editing a test must unpublish it until re-reviewed.");
 check(teacher.includes('time_limit_seconds,questions,created_at,updated_at'), "Teacher list must include question data for editing.");
 check(html.includes("data-edit=") && html.includes("Редагувати"), "Teacher UI must expose edit action.");
+check(html.includes('<span>Середній результат</span>') && html.includes("sum + (Number(a.score) || 0)"), "Profile summary must average percentage scores, not XP points.");
 check(html.includes('action:editingTestId?"update":"create"'), "Teacher UI must route save to create/update.");
 check(config.includes('[functions.account-data-reset]\nverify_jwt = true'), "Account reset must require platform JWT verification.");
 check((indexes.match(/create index if not exists/g) || []).length === 13, "All 13 Supabase-reported unindexed foreign keys receive covering indexes.");
