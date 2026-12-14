@@ -25,5 +25,7 @@ jobs:
           deno-version: v2.x
       - name: Run application smoke checks
         run: node scripts/check-app.mjs
+      - name: Run security regression checks
+        run: node scripts/check-security.mjs
       - name: Type-check Supabase Edge Functions
         run: deno check --no-lock supabase/functions/*/index.ts
