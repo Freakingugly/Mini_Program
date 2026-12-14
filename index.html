@@ -2551,7 +2551,7 @@
         diffsWrap.appendChild(card);
       });
 
-      document.getElementById("mix-feedback-control").hidden = state.selectedDifficulty.id !== "mix";
+      document.getElementById("mix-feedback-control").hidden = false;
       document.getElementById("mix-instant-feedback").checked = state.instantFeedbackEnabled;
       document.getElementById("selection-label").textContent =
         `${state.selectedSubject.label} • ${state.selectedDifficulty.short}`;
@@ -2988,7 +2988,7 @@
       haptic("light");
       const buttons = [...document.querySelectorAll("#quiz-options-list .option-btn")];
       buttons.forEach(btn => { btn.disabled = true; });
-      if (state.selectedDifficulty.id === "mix" && state.instantFeedbackEnabled) {
+      if (state.instantFeedbackEnabled) {
         state.checkingAnswer = true;
         try {
           const { data, error } = await supabaseClient.functions.invoke("verified-standard-quiz", {
