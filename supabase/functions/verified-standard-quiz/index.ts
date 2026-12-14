@@ -30,7 +30,10 @@ Deno.serve(async(req:Request)=>{
   const {data:s,error:se}=await admin.schema("private").from("quiz_sessions").select("id,user_id,subject_id,difficulty_id,question_indices,started_at,expires_at,completed_at,result").eq("id",sid).maybeSingle();
   if(se)return json(500,{error:"Could not load quiz session"});if(!s)return json(404,{error:"Quiz session not found"});
   if((s.user_id||null)!==userId)return json(403,{error:"Quiz session belongs to another account"});
-  if(s.completed_at&&s.result)return json(200,{result:s.result,duplicate:true});
+  if(s.completed_at&&s.result){
+   if(userId){const r=s.result;const {error:retrySave}=await admin.from("verified_quiz_attempts").upsert({session_id:s.id,user_id:userId,subject_id:s.subject_id,subject:SUBJECT_LABELS[s.subject_id],difficulty_id:s.difficulty_id,difficulty:DIFFICULTY_LABELS[s.difficulty_id],score:r.score,points:r.points,correct_count:r.correct_count,total_count:r.total_count,elapsed_seconds:r.elapsed_seconds,mistakes:r.mistakes,completed_at:r.completed_at},{onConflict:"session_id",ignoreDuplicates:true});if(retrySave)return json(500,{error:"Result was graded but could not be saved to learning history"});}
+   return json(200,{result:s.result,duplicate:true});
+  }
   if(Date.parse(s.expires_at)<=Date.now())return json(410,{error:"Quiz session expired; start a new test"});
   const {data:row,error:be}=await admin.schema("private").from("quiz_question_banks").select("questions").eq("subject_id",s.subject_id).maybeSingle();
   if(be||!row?.questions)return json(500,{error:"Trusted question bank is unavailable"});
