@@ -11,8 +11,22 @@ Deno.serve(async(req:Request)=>{
  if(!url||!anon||!service)return json(500,{error:"Server configuration is incomplete"});
  let p:any;try{p=await req.json();}catch{return json(400,{error:"Invalid JSON body"});}
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
- let userId:string|null=null;const auth=req.headers.get("Authorization");
- if(auth){const caller=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});const {data,error}=await caller.auth.getUser(auth.replace(/^Bearer\s+/i,""));if(error||!data.user)return json(401,{error:"Invalid or expired session"});userId=data.user.id;const {data:profile,error:pe}=await admin.from("profiles").select("status").eq("id",userId).maybeSingle();if(pe||profile?.status!=="active")return json(403,{error:"Account is not active"});}
+ let userId:string|null=null;
+ const auth=req.headers.get("Authorization");
+ if(auth){
+  const bearer=auth.replace(/^Bearer\\s+/i,"");
+  const apiKey=req.headers.get("apikey")||"";
+  // Supabase JS may use the public API key as its default Authorization header for guests.
+  // Only a different bearer token is treated as a user JWT and validated.
+  if(bearer!==apiKey){
+   const caller=createClient(url,anon,{auth:{persistSession:false,autoRefreshToken:false}});
+   const {data,error}=await caller.auth.getUser(bearer);
+   if(error||!data.user)return json(401,{error:"Invalid or expired session"});
+   userId=data.user.id;
+   const {data:profile,error:pe}=await admin.from("profiles").select("status").eq("id",userId).maybeSingle();
+   if(pe||profile?.status!=="active")return json(403,{error:"Account is not active"});
+  }
+ }
  if(p?.action==="start"){
   const subject=String(p.subject_id||""),difficulty=String(p.difficulty_id||"");
   if(!SUBJECT_LABELS[subject]||!DIFFICULTY_LABELS[difficulty])return json(400,{error:"Unknown subject or difficulty"});
