@@ -3351,8 +3351,7 @@
       const description = document.getElementById("library-description-input").value.trim();
       const visibility = libraryMode;
       const folder = visibility === "shared" ? "shared" : "personal/" + auth.user.id;
-      const safeName = "document." + ext;
-      const path = folder + "/" + crypto.randomUUID() + "/" + safeName;
+      const path = folder + "/" + crypto.randomUUID() + ".file";
       const button = document.getElementById("btn-library-upload");
       const progress = document.getElementById("library-upload-progress");
       button.disabled = true; progress.textContent = "Завантаження файлу…"; progress.classList.add("visible");
