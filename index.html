@@ -3351,7 +3351,7 @@
       const description = document.getElementById("library-description-input").value.trim();
       const visibility = libraryMode;
       const folder = visibility === "shared" ? "shared" : "personal/" + auth.user.id;
-      const safeName = file.name.replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0,150);
+      const safeName = "document." + ext;
       const path = folder + "/" + crypto.randomUUID() + "/" + safeName;
       const button = document.getElementById("btn-library-upload");
       const progress = document.getElementById("library-upload-progress");
