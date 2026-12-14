@@ -3318,8 +3318,11 @@
         const open = document.createElement("button"); open.type = "button"; open.textContent = "Відкрити";
         open.addEventListener("click", () => openLibraryDocument(doc));
         actions.appendChild(open);
-        const canDelete = libraryMode === "personal" || libraryIsAdmin();
-        if (canDelete) {
+        const canManage = libraryMode === "personal" || libraryIsAdmin();
+        if (canManage) {
+          const edit = document.createElement("button"); edit.type = "button"; edit.textContent = "Редагувати";
+          edit.addEventListener("click", () => editLibraryDocument(doc));
+          actions.appendChild(edit);
           const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Видалити";
           remove.addEventListener("click", () => deleteLibraryDocument(doc));
           actions.appendChild(remove);
@@ -3382,6 +3385,30 @@
         showToast("Не вдалося завантажити документ: " + detail.slice(0,110));
       } finally {
         button.disabled = false;
+      }
+    }
+    async function editLibraryDocument(doc) {
+      const currentTitle = String(doc.title || "");
+      const nextTitle = window.prompt("Введіть нову назву документа або книги:", currentTitle);
+      if (nextTitle === null) return;
+      const title = nextTitle.trim();
+      if (!title) { showToast("Назва не може бути порожньою"); return; }
+      if (title.length > 240) { showToast("Максимальна довжина назви — 240 символів"); return; }
+      if (title === currentTitle) return;
+      try {
+        const {data,error} = await supabaseClient
+          .from("library_documents")
+          .update({title})
+          .eq("id", doc.id)
+          .select("id")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error("Документ не знайдено або немає прав на редагування");
+        showToast("Назву успішно змінено");
+        await loadLibraryDocuments();
+      } catch (error) {
+        console.error("Library title update failed:", error);
+        showToast("Не вдалося змінити назву: " + String(error?.message || "невідома помилка").slice(0,90));
       }
     }
     async function deleteLibraryDocument(doc) {
