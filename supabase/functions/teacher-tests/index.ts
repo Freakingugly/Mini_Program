@@ -32,9 +32,30 @@ Deno.serve(async(req:Request)=>{
   return reply(201,{test:data});
  }
  if(action==="list"){
-  const {data,error}=await db.from("custom_tests").select("id,title,description,share_token,is_published,allow_guest,allow_account,time_limit_seconds,created_at,updated_at").eq("owner_id",uid).order("created_at",{ascending:false});
+  const {data,error}=await db.from("custom_tests").select("id,title,description,share_token,is_published,allow_guest,allow_account,time_limit_seconds,questions,created_at,updated_at").eq("owner_id",uid).order("created_at",{ascending:false});
   if(error)return reply(500,{error:"Could not load tests"});
   return reply(200,{tests:data||[]});
+ }
+ if(action==="update"){
+  const id=String(body.test_id||"");
+  const title=String(body.title||"").trim(),description=String(body.description||"").trim(),questions=body.questions;
+  if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"A valid test_id is required"});
+  if(title.length<1||title.length>160)return reply(400,{error:"Title must be 1–160 characters"});
+  if(description.length>2000||!Array.isArray(questions)||questions.length<1||questions.length>100)return reply(400,{error:"Description or question count is invalid"});
+  for(const [i,q] of questions.entries()){
+   if(typeof q?.prompt!=="string"||!q.prompt.trim()||q.prompt.length>2000||!Array.isArray(q.options)||q.options.length<2||q.options.length>8||!Number.isInteger(q.correct_index)||q.correct_index<0||q.correct_index>=q.options.length||q.options.some((x:any)=>typeof x!=="string"||!x.trim()||x.length>500))return reply(400,{error:"Invalid question format at question "+(i+1)});
+  }
+  const limit=body.time_limit_seconds==null?null:Number(body.time_limit_seconds);
+  if(limit!==null&&(!Number.isInteger(limit)||limit<60||limit>86400))return reply(400,{error:"Time limit must be 60–86400 seconds"});
+  const {data,error}=await db.from("custom_tests").update({
+   title,description,questions,time_limit_seconds:limit,
+   allow_guest:body.allow_guest!==false,allow_account:body.allow_account!==false,
+   is_published:false,updated_at:new Date().toISOString()
+  }).eq("id",id).eq("owner_id",uid).neq("moderation_status","removed")
+    .select("id,title,description,share_token,is_published,updated_at").maybeSingle();
+  if(error)return reply(500,{error:"Could not update test"});
+  if(!data)return reply(404,{error:"Test not found or unavailable"});
+  return reply(200,{test:data});
  }
  if(action==="publish"){
   const id=String(body.test_id||"");if(!id)return reply(400,{error:"test_id is required"});
