@@ -4074,7 +4074,7 @@
   </script>
 
 <style>
-.teacher-feature-card{width:100%;display:flex;align-items:center;gap:14px;padding:16px;margin:14px 0;border:1px solid var(--pill-inactive);border-radius:18px;background:var(--card-white);color:var(--text-main);text-align:left;box-shadow:var(--shadow-soft)}.teacher-feature-card .tf-icon{font-size:28px}.teacher-feature-card strong{display:block;font-size:15px}.teacher-feature-card small{display:block;color:var(--text-muted);margin-top:4px;line-height:1.4}.teacher-screen{padding:0 16px 110px}.teacher-section{background:var(--card-white);border:1px solid var(--pill-inactive);border-radius:18px;padding:16px;margin:14px 0;color:var(--text-main)}.teacher-section h3{margin:0 0 12px;font-size:17px}.teacher-field{width:100%;padding:12px;border:1px solid var(--pill-inactive);border-radius:12px;background:var(--bg-cream);color:var(--text-main);font:inherit;margin:6px 0 12px}.teacher-primary,.teacher-secondary,.teacher-danger{border:0;border-radius:12px;padding:12px 15px;font:inherit;font-weight:700;cursor:pointer;margin:4px}.teacher-primary{background:var(--grad-cta);color:#242424}.teacher-secondary{background:var(--pill-inactive);color:var(--text-main)}.teacher-danger{background:var(--red-bg);color:var(--red-text)}.teacher-question{border:1px solid var(--pill-inactive);border-radius:14px;padding:12px;margin:12px 0}.teacher-question label{display:block;font-size:13px;color:var(--text-muted);margin:7px 0}.teacher-question input[type=text]{width:100%;padding:10px;border:1px solid var(--pill-inactive);border-radius:10px;background:var(--bg-cream);color:var(--text-main)}.teacher-muted{color:var(--text-muted);font-size:13px}.teacher-result{padding:10px;border-radius:12px;background:var(--bg-cream);margin:8px 0;color:var(--text-main)}
+.teacher-feature-card{width:100%;display:flex;align-items:center;gap:14px;padding:16px;margin:14px 0;border:1px solid var(--pill-inactive);border-radius:18px;background:var(--card-white);color:var(--text-main);text-align:left;box-shadow:var(--shadow-soft)}.teacher-feature-card .tf-icon{font-size:28px}.teacher-feature-card strong{display:block;font-size:15px}.teacher-feature-card small{display:block;color:var(--text-muted);margin-top:4px;line-height:1.4}.teacher-screen{padding:0 16px 110px}.teacher-section{background:var(--card-white);border:1px solid var(--pill-inactive);border-radius:18px;padding:16px;margin:14px 0;color:var(--text-main)}.teacher-section h3{margin:0 0 12px;font-size:17px}.teacher-field{width:100%;padding:12px;border:1px solid var(--pill-inactive);border-radius:12px;background:var(--bg-cream);color:var(--text-main);font:inherit;margin:6px 0 12px}.teacher-primary,.teacher-secondary,.teacher-danger{border:0;border-radius:12px;padding:12px 15px;font:inherit;font-weight:700;cursor:pointer;margin:4px}.teacher-primary{background:var(--grad-cta);color:#242424}.teacher-secondary{background:var(--pill-inactive);color:var(--text-main)}.teacher-danger{background:var(--red-bg);color:var(--red-text)}.teacher-question{border:1px solid var(--pill-inactive);border-radius:14px;padding:12px;margin:12px 0}.teacher-question label{display:block;font-size:13px;color:var(--text-muted);margin:7px 0}.teacher-question input[type=text]{width:100%;padding:10px;border:1px solid var(--pill-inactive);border-radius:10px;background:var(--bg-cream);color:var(--text-main)}.teacher-muted{color:var(--text-muted);font-size:13px}.teacher-result{padding:10px;border-radius:12px;background:var(--bg-cream);margin:8px 0;color:var(--text-main)}.teacher-import-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.teacher-file-label{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.teacher-import-preview{margin-top:12px;padding:12px;border:1px solid var(--pill-inactive);border-radius:12px;background:var(--bg-cream);color:var(--text-main);font-size:13px}.teacher-import-preview strong{display:block;margin-bottom:6px}.teacher-import-preview ul{padding-left:20px;margin:6px 0}.teacher-import-preview li{margin:4px 0}
 
     /* ==================== PREMIUM MEDICAL / DARK LUXURY ==================== */
     html[data-app-theme="luxury"] {
@@ -4274,7 +4274,7 @@ updateAccountType();
 const admin=$("screen-admin");
 if(admin){const sec=document.createElement("section");sec.className="teacher-section";sec.id="teacher-admin-requests";sec.innerHTML='<h3>🎓 Заявки на роль викладача</h3><div id="teacher-admin-list" class="teacher-muted">Завантаження…</div>';const intro=admin.querySelector(".admin-panel-intro");if(intro)intro.insertAdjacentElement("afterend",sec);else admin.appendChild(sec);}
 const screen=$("screen-teacher")||document.createElement("section");screen.id="screen-teacher";screen.className="screen";
-screen.innerHTML='<div class="topbar"><button class="icon-back-btn" id="teacher-back" type="button">‹</button><div class="topbar-center"><div class="topbar-title">Кабінет викладача</div><div class="topbar-subtitle">Створення тестів і результати</div></div><div style="width:36px"></div></div><div class="teacher-screen"><section class="teacher-section" id="teacher-apply-section"><h3>Заявка на роль викладача</h3><p class="teacher-muted">Опишіть, для чого вам потрібен кабінет викладача. Адміністратор розгляне заявку.</p><textarea class="teacher-field" id="teacher-apply-message" rows="3" maxlength="1000" placeholder="Наприклад: хочу створювати тести для студентів."></textarea><button class="teacher-primary" id="teacher-apply-btn">Подати заявку</button><div id="teacher-apply-status" class="teacher-muted"></div></section><div id="teacher-dashboard" hidden><section class="teacher-section"><h3>➕ Створити тест</h3><label class="teacher-muted">Назва тесту</label><input class="teacher-field" id="teacher-test-title" maxlength="160" placeholder="Назва тесту"><label class="teacher-muted">Опис</label><textarea class="teacher-field" id="teacher-test-description" rows="2" maxlength="2000"></textarea><label class="teacher-muted">Час у секундах (необов’язково)</label><input class="teacher-field" id="teacher-test-time" type="number" min="60" max="86400" placeholder="1800"><label><input type="checkbox" id="teacher-test-guests" checked> Дозволити гостям</label><div id="teacher-question-list"></div><button class="teacher-secondary" id="teacher-add-question">＋ Додати запитання</button><button class="teacher-primary" id="teacher-create-test">Зберегти тест</button><div id="teacher-create-status" class="teacher-muted"></div></section><section class="teacher-section"><h3>📋 Мої тести</h3><div id="teacher-tests-list" class="teacher-muted">Завантаження…</div></section></div></div>';
+screen.innerHTML='<div class="topbar"><button class="icon-back-btn" id="teacher-back" type="button">‹</button><div class="topbar-center"><div class="topbar-title">Кабінет викладача</div><div class="topbar-subtitle">Створення тестів і результати</div></div><div style="width:36px"></div></div><div class="teacher-screen"><section class="teacher-section" id="teacher-apply-section"><h3>Заявка на роль викладача</h3><p class="teacher-muted">Опишіть, для чого вам потрібен кабінет викладача. Адміністратор розгляне заявку.</p><textarea class="teacher-field" id="teacher-apply-message" rows="3" maxlength="1000" placeholder="Наприклад: хочу створювати тести для студентів."></textarea><button class="teacher-primary" id="teacher-apply-btn">Подати заявку</button><div id="teacher-apply-status" class="teacher-muted"></div></section><div id="teacher-dashboard" hidden><section class="teacher-section"><h3>📥 Імпорт запитань</h3><p class="teacher-muted">Завантаж Word (.docx) або Excel (.xlsx, .xls) — ми перенесемо запитання у форму нижче. Перед збереженням ти зможеш усе перевірити й відредагувати.</p><div class="teacher-import-actions"><label class="teacher-secondary teacher-file-label" for="teacher-import-word">Імпорт Word</label><input id="teacher-import-word" type="file" accept=".docx" hidden><label class="teacher-secondary teacher-file-label" for="teacher-import-excel">Імпорт Excel</label><input id="teacher-import-excel" type="file" accept=".xlsx,.xls" hidden></div><div id="teacher-import-status" class="teacher-muted" aria-live="polite"></div><div id="teacher-import-preview" class="teacher-import-preview" hidden></div></section><section class="teacher-section"><h3>✍️ Створити тест вручну</h3><label class="teacher-muted">Назва тесту</label><input class="teacher-field" id="teacher-test-title" maxlength="160" placeholder="Назва тесту"><label class="teacher-muted">Опис</label><textarea class="teacher-field" id="teacher-test-description" rows="2" maxlength="2000"></textarea><label class="teacher-muted">Час у секундах (необов’язково)</label><input class="teacher-field" id="teacher-test-time" type="number" min="60" max="86400" placeholder="1800"><label><input type="checkbox" id="teacher-test-guests" checked> Дозволити гостям</label><div id="teacher-question-list"></div><button class="teacher-secondary" id="teacher-add-question">＋ Додати запитання</button><button class="teacher-primary" id="teacher-create-test">Зберегти тест</button><div id="teacher-create-status" class="teacher-muted"></div></section><section class="teacher-section"><h3>📋 Мої тести</h3><div id="teacher-tests-list" class="teacher-muted">Завантаження…</div></section></div></div>';
 if(!screen.isConnected)(document.querySelector(".app-shell")||document.body).appendChild(screen);
 let qid=0;
 function addQuestion(){if(qid>=100)return;const n=qid++,el=document.createElement("div");el.className="teacher-question";el.dataset.q=n;let html='<strong>Запитання '+(n+1)+'</strong><input class="teacher-field tq-prompt" maxlength="2000" placeholder="Текст запитання"><div class="teacher-muted">Позначте правильну відповідь</div>';for(let i=0;i<4;i++)html+='<label><input type="radio" name="correct-'+n+'" value="'+i+'" '+(i===0?"checked":"")+'> Правильний варіант '+(i+1)+'</label><input type="text" class="tq-option" maxlength="500" placeholder="Варіант '+(i+1)+'">';html+='<button class="teacher-danger tq-remove" type="button">Видалити</button>';el.innerHTML=html;$("teacher-question-list").appendChild(el);}
@@ -4304,6 +4304,73 @@ if(auth().status==="authenticated"||auth().status!=="initializing")refresh();
 teacherNav?.addEventListener("click",()=>{if(auth().status!=="authenticated"){toast("Спочатку увійдіть через Telegram.");return;}openTeacherScreen();});
 
 $("teacher-back").addEventListener("click",()=>switchScreen("screen-profile"));
+
+async function loadTeacherImportLibrary(kind){
+ const key=kind==="word"?"mammoth":"XLSX";
+ if(window[key])return window[key];
+ const url=kind==="word"?"https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js":"https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+ await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=url;script.onload=resolve;script.onerror=()=>reject(new Error("Не вдалося завантажити модуль читання файлу. Перевір інтернет-з’єднання."));document.head.appendChild(script);});
+ if(!window[key])throw new Error("Модуль імпорту не завантажився.");
+ return window[key];
+}
+function normalizeImportedQuestion(q){return {prompt:String(q.prompt||"").trim(),options:(q.options||[]).slice(0,4).map(x=>String(x||"").trim()),correct_index:Number(q.correct_index||0)};}
+function parseTeacherWordText(raw){
+ const lines=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean),out=[];
+ let current=null;
+ const flush=()=>{if(current){current.options=current.options.slice(0,4);if(current.prompt&&current.options.length===4)out.push(current);current=null;}};
+ for(const line of lines){
+  const answer=line.match(/^(?:правильн(?:а|ий)\s+відповідь|відповідь|answer|ключ)\s*[:：-]\s*([А-ГA-D1-4])/i);
+  if(answer&&current){const v=answer[1].toUpperCase();current.correct_index=/^[1-4]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,A:0,B:1,C:2,D:3}[v]??0);continue;}
+  const option=line.match(/^(?:[А-ГA-D][).:\-]|[1-4][).:\-])\s*(.+)$/i);
+  if(option&&current){current.options.push(option[1].trim());continue;}
+  const numbered=line.match(/^(?:питання\s*)?\d+[).:\-]\s*(.+)$/i);
+  if(numbered){flush();current={prompt:numbered[1],options:[],correct_index:0};continue;}
+  if(!current){current={prompt:line,options:[],correct_index:0};continue;}
+  if(current.options.length<4&&/^[А-ГA-D][).:\-]/i.test(line))continue;
+  if(!current.options.length)current.prompt+=" "+line;
+  else if(current.options.length<4)current.options.push(line);
+ }
+ flush();return out;
+}
+function parseTeacherExcelRows(rows){
+ if(!rows.length)return [];
+ const norm=s=>String(s||"").toLowerCase().replace(/[\s_]+/g," ").trim();
+ const headers=rows[0].map(norm),find=(names)=>headers.findIndex(h=>names.some(x=>h===x||h.includes(x)));
+ const qi=find(["питання","запитання","question","текст питання"]),oi=[find(["варіант 1","відповідь 1","option 1","answer a","варіант а"]),find(["варіант 2","відповідь 2","option 2","answer b","варіант б"]),find(["варіант 3","відповідь 3","option 3","answer c","варіант в"]),find(["варіант 4","відповідь 4","option 4","answer d","варіант г"])];
+ const ci=find(["правильна відповідь","правильний варіант","correct answer","correct option","ключ"]);
+ const letterIndex=v=>{const x=String(v??"").trim().toUpperCase();if(/^[1-4]$/.test(x))return Number(x)-1;return ({А:0,Б:1,В:2,Г:3,A:0,B:1,C:2,D:3}[x]??-1);};
+ if(qi<0||oi.some(x=>x<0)||ci<0)throw new Error("Не знайшов потрібні стовпці. Потрібні: Питання, Варіант 1–4, Правильна відповідь.");
+ return rows.slice(1).filter(row=>row[qi]).map(row=>({prompt:row[qi],options:oi.map(i=>row[i]??""),correct_index:letterIndex(row[ci])})).filter(q=>q.correct_index>=0);
+}
+async function importTeacherFile(file,kind){
+ const status=$("teacher-import-status"),preview=$("teacher-import-preview");
+ status.textContent="Читаю файл…";preview.hidden=true;
+ try{
+  let questions=[];
+  if(kind==="word"){
+   const mammoth=await loadTeacherImportLibrary("word"),arrayBuffer=await file.arrayBuffer(),result=await mammoth.extractRawText({arrayBuffer});
+   questions=parseTeacherWordText(result.value);
+  }else{
+   const XLSX=await loadTeacherImportLibrary("excel"),buffer=await file.arrayBuffer(),workbook=XLSX.read(buffer,{type:"array"});
+   const sheet=workbook.Sheets[workbook.SheetNames[0]];
+   questions=parseTeacherExcelRows(XLSX.utils.sheet_to_json(sheet,{header:1,defval:""}));
+  }
+  if(!questions.length)throw new Error(kind==="word"?"Не вдалося розпізнати запитання. Перевір формат документа: нумероване питання, чотири варіанти та правильна відповідь.":"У файлі не знайдено запитань у потрібному форматі.");
+  if(questions.length>100)throw new Error("В одному тесті можна імпортувати не більше 100 запитань. Розділи файл на кілька частин.");
+  questions=questions.map(normalizeImportedQuestion);
+  const invalid=questions.filter(q=>!q.prompt||q.options.length!==4||q.options.some(x=>!x)||q.correct_index<0||q.correct_index>3);
+  if(invalid.length)throw new Error("Знайдено "+invalid.length+" запитань із неповними варіантами або неправильною позначкою правильної відповіді. Перевір формат і повтори імпорт.");
+  $("teacher-question-list").innerHTML="";qid=0;
+  questions.forEach(q=>{addQuestion();const el=$("teacher-question-list").lastElementChild;el.querySelector(".tq-prompt").value=q.prompt;el.querySelectorAll(".tq-option").forEach((input,i)=>input.value=q.options[i]);const radio=el.querySelector('input[type="radio"][value="'+q.correct_index+'"]');if(radio)radio.checked=true;});
+  preview.innerHTML="<strong>Імпортовано запитань: "+questions.length+"</strong><p>Переглянь і за потреби відредагуй запитання та правильні відповіді у формі нижче. Лише після цього натисни «Зберегти тест».</p><ul>"+questions.slice(0,3).map(q=>"<li>"+esc(q.prompt)+"</li>").join("")+"</ul>"+(questions.length>3?"<span>…і ще "+(questions.length-3)+" запитань</span>":"");
+  preview.hidden=false;status.textContent="Імпорт завершено успішно.";
+  $("teacher-create-status").textContent="Перевір імпортовані запитання перед збереженням.";
+  $("teacher-question-list").scrollIntoView({behavior:"smooth",block:"start"});
+ }catch(e){status.textContent=e.message;preview.hidden=true;}
+}
+$("teacher-import-word").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)importTeacherFile(f,"word");e.target.value="";});
+$("teacher-import-excel").addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)importTeacherFile(f,"excel");e.target.value="";});
+
 $("teacher-add-question").addEventListener("click",addQuestion);addQuestion();
 $("teacher-question-list").addEventListener("click",e=>{if(e.target.classList.contains("tq-remove"))e.target.closest(".teacher-question").remove();});
 $("teacher-apply-btn").addEventListener("click",async()=>{const b=$("teacher-apply-btn");b.disabled=true;try{await api("teacher-role",{action:"apply",message:$("teacher-apply-message").value});toast("Заявку надіслано.");await refresh();}catch(e){toast(e.message);b.disabled=false;}});
