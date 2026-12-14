@@ -4324,8 +4324,8 @@ function parseTeacherWordText(raw){
   const option=line.match(/^(?:[А-ГA-D][).:\-]|[1-4][).:\-])\s*(.+)$/i);
   if(option&&current){current.options.push(option[1].trim());continue;}
   const numbered=line.match(/^(?:питання\s*)?\d+[).:\-]\s*(.+)$/i);
-  if(numbered){flush();current={prompt:numbered[1],options:[],correct_index:0};continue;}
-  if(!current){current={prompt:line,options:[],correct_index:0};continue;}
+  if(numbered){flush();current={prompt:numbered[1],options:[],correct_index:-1};continue;}
+  if(!current){current={prompt:line,options:[],correct_index:-1};continue;}
   if(current.options.length<4&&/^[А-ГA-D][).:\-]/i.test(line))continue;
   if(!current.options.length)current.prompt+=" "+line;
   else if(current.options.length<4)current.options.push(line);
@@ -4340,7 +4340,7 @@ function parseTeacherExcelRows(rows){
  const ci=find(["правильна відповідь","правильний варіант","correct answer","correct option","ключ"]);
  const letterIndex=v=>{const x=String(v??"").trim().toUpperCase();if(/^[1-4]$/.test(x))return Number(x)-1;return ({А:0,Б:1,В:2,Г:3,A:0,B:1,C:2,D:3}[x]??-1);};
  if(qi<0||oi.some(x=>x<0)||ci<0)throw new Error("Не знайшов потрібні стовпці. Потрібні: Питання, Варіант 1–4, Правильна відповідь.");
- return rows.slice(1).filter(row=>row[qi]).map(row=>({prompt:row[qi],options:oi.map(i=>row[i]??""),correct_index:letterIndex(row[ci])})).filter(q=>q.correct_index>=0);
+ return rows.slice(1).filter(row=>row[qi]).map(row=>{const options=oi.map(i=>String(row[i]??"").trim()),raw=row[ci],byLabel=letterIndex(raw),byText=options.findIndex(x=>norm(x)===norm(raw));return {prompt:row[qi],options,correct_index:byLabel>=0?byLabel:byText};});
 }
 async function importTeacherFile(file,kind){
  const status=$("teacher-import-status"),preview=$("teacher-import-preview");
