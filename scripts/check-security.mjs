@@ -14,6 +14,9 @@ const roleLockdown = read("supabase/migrations/202612140004_lock_down_role_and_m
 const ownerMigration = read("supabase/migrations/202612140005_immutable_root_owner.sql");
 const moderation = read("supabase/functions/moderation-admin/index.ts");
 const learningMigration = read("supabase/migrations/202612140006_learning_stats_integrity.sql");
+const verifiedMigration = read("supabase/migrations/202612140007_verified_quiz_tables.sql");
+const verifiedFunction = read("supabase/functions/verified-standard-quiz/index.ts");
+const publicBank = JSON.parse(read("data/tests.json"));
 
 check(submit.includes('.eq("moderation_status", "active")'), "Submission endpoint must reject hidden/removed tests.");
 check(submit.includes('.eq("is_published", true)'), "Submission endpoint must require published tests.");
@@ -45,6 +48,12 @@ check(learningMigration.includes("validate_quiz_attempt_timestamp"), "Quiz attem
 check(learningMigration.includes("self-reported learning history"), "Quiz history must be documented as self-reported rather than verified.");
 check(deploy.includes('supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --yes') && !deploy.includes('supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt'), "Deployment workflow must preserve JWT verification for account reset.");
 
+
+check(Object.values(publicBank).every(levels => Object.values(levels).every(questions => questions.every(q => !Object.prototype.hasOwnProperty.call(q, "correctIndex") && !Object.prototype.hasOwnProperty.call(q, "explanation")))), "Public question catalog must not expose answer keys or explanations.");
+check(html.includes('let TEST_BANK = {};') && html.includes('functions.invoke("verified-standard-quiz"'), "Standard quizzes must use the server grading endpoint without an embedded answer bank.");
+check(verifiedMigration.includes("private.quiz_question_banks") && verifiedMigration.includes("public.verified_quiz_attempts"), "Trusted answer bank and verified attempt storage must be server-side.");
+check(verifiedFunction.includes("correctIndex") && verifiedFunction.includes('p?.action==="submit"') && verifiedFunction.includes('p?.action==="start"'), "Server endpoint must grade submitted answers against the private bank.");
+check(verifiedMigration.includes("revoke all on table public.verified_quiz_attempts from public, anon, authenticated") && verifiedMigration.includes("grant select on table public.verified_quiz_attempts to authenticated"), "Browser users may read their verified history but cannot create or edit scores.");
 let failed = false;
 for (const item of checks) {
   if (item.condition) console.log("PASS", item.message);

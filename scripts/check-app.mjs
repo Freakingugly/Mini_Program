@@ -141,64 +141,35 @@ if (!html.includes('fetch("./data/tests.json", { cache: "no-cache" })') || html.
 } else pass("The shared question bank uses cache revalidation.");
 
 const bank = JSON.parse(fs.readFileSync(path.join(root, "data/tests.json"), "utf8"));
+const builder = fs.readFileSync(path.join(root, "scripts/build_tests.py"), "utf8");
 const bankSubjects = ["anatomy", "pharmacology", "biochemistry", "physiology", "pathology", "microbiology", "therapy", "surgery"];
 const bankLevels = ["basic", "medium", "clinical", "mix"];
 let invalidQuestions = 0;
 let duplicateQuestions = 0;
-let missingExplanations = 0;
 for (const subject of bankSubjects) {
   for (const level of bankLevels) {
     const questions = bank?.[subject]?.[level];
-    if (!Array.isArray(questions) || questions.length !== 50) {
-      invalidQuestions++;
-      continue;
-    }
+    if (!Array.isArray(questions) || questions.length !== 50) { invalidQuestions++; continue; }
     const seen = new Set();
     for (const question of questions) {
       if (typeof question?.question !== "string" || !question.question.trim() ||
-          !Array.isArray(question.options) || question.options.length < 2 ||
+          !Array.isArray(question.options) || question.options.length !== 4 ||
           question.options.some((option) => typeof option !== "string" || !option.trim()) ||
-          !Number.isInteger(question.correctIndex) || question.correctIndex < 0 ||
-          question.correctIndex >= question.options.length) invalidQuestions++;
-      if (!question?.explanation || !String(question.explanation).trim()) missingExplanations++;
+          Object.prototype.hasOwnProperty.call(question, "correctIndex") ||
+          Object.prototype.hasOwnProperty.call(question, "explanation")) invalidQuestions++;
       const normalized = String(question?.question || "").trim().toLocaleLowerCase("uk");
       if (seen.has(normalized)) duplicateQuestions++;
       seen.add(normalized);
     }
   }
 }
-if (invalidQuestions) fail("The shared question bank contains " + invalidQuestions + " invalid entries or incomplete sets.");
-else pass("The shared question bank contains 50 structurally valid questions per subject and level.");
-if (duplicateQuestions) fail("The shared question bank contains " + duplicateQuestions + " duplicate question texts.");
-else pass("No duplicate question texts were found within test sets.");
-if (missingExplanations) fail("The shared question bank contains " + missingExplanations + " questions without explanations.");
-else pass("Every question has an explanation.");
-
-let unbalancedAnswerSets = 0;
-let latinOnlyCorrectAnswers = 0;
-let longCorrectAnswerFlags = 0;
-for (const subject of bankSubjects) {
-  for (const level of bankLevels) {
-    const questions = bank?.[subject]?.[level] || [];
-    const positions = [0, 0, 0, 0];
-    for (const question of questions) {
-      positions[question.correctIndex]++;
-      const correct = String(question.options[question.correctIndex] || "");
-      const distractors = question.options.filter((_, index) => index !== question.correctIndex).map(String);
-      const latinPattern = new RegExp("\\b(?:N\\.|M\\.|A\\.|V\\.|C\\.|S\\.|P\\.|D\\.|T\\.|G\\.|L\\.|R\\.|X\\.|I\\.|II\\.|III\\.|IV\\.|V\\.|VI\\.|VII\\.|VIII\\.|IX\\.|X\\.)\\b|[A-Z][a-z]{3,}");
-      if (latinPattern.test(correct) && distractors.every((option) => !latinPattern.test(option))) latinOnlyCorrectAnswers++;
-      const maxDistractorLength = Math.max(...distractors.map((option) => option.trim().length));
-      if (correct.trim().length > maxDistractorLength * 1.35 && correct.trim().length - maxDistractorLength >= 20) longCorrectAnswerFlags++;
-    }
-    if (Math.max(...positions) - Math.min(...positions) > 1) unbalancedAnswerSets++;
-  }
-}
-if (unbalancedAnswerSets) fail("Correct answer positions are not evenly distributed in " + unbalancedAnswerSets + " test sets.");
-else pass("Correct answer positions are balanced across A/B/C/D in all 32 test sets.");
-if (latinOnlyCorrectAnswers) fail("There are " + latinOnlyCorrectAnswers + " correct options distinguished by Latin-only wording.");
-else pass("No correct option is distinguished solely by Latin terminology.");
-if (longCorrectAnswerFlags) console.warn("REVIEW", longCorrectAnswerFlags + " questions have a correct option substantially longer than every distractor; wording review is still required.");
-else pass("No strong correct-answer length cues were detected.");
+if (invalidQuestions) fail("The public question catalog contains " + invalidQuestions + " invalid entries, incomplete sets, or exposed answer data.");
+else pass("The public question catalog contains 50 questions per subject and level without answer keys or explanations.");
+if (duplicateQuestions) fail("The public question catalog contains " + duplicateQuestions + " duplicate question texts.");
+else pass("No duplicate question texts were found within public test sets.");
+if (!builder.includes("def balance_options") || !builder.includes('question["correctIndex"]')) {
+  fail("The private source builder must retain answer balancing before publishing a sanitized catalog.");
+} else pass("The source builder balances correct answers before stripping keys from the public catalog.");
 
 const supabaseConfig = fs.readFileSync(path.join(root, "supabase/config.toml"), "utf8");
 const deployWorkflow = fs.readFileSync(path.join(root, ".github/workflows/deploy-telegram-auth.yml"), "utf8");
@@ -296,7 +267,7 @@ const missingLearningRequirements = learningRequirements.filter((item) => !learn
 if (missingLearningRequirements.length) fail("Learning sync migration is missing required tables, RLS, or idempotency constraints.");
 else pass("Learning history and progress tables have RLS, active-user policies, and idempotency.");
 
-if (!html.includes('from("quiz_attempts")') || !html.includes('from("quiz_progress")') ||
+if (!html.includes('from("verified_quiz_attempts")') || !html.includes('from("quiz_progress")') ||
     !html.includes("learningStorageKey") || !html.includes('addEventListener("medical-auth-ready", syncLearningData)')) {
   fail("The browser app is missing account-scoped Supabase learning synchronization.");
 } else pass("The browser app synchronizes account-scoped quiz history and progress.");

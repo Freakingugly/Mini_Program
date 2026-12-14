@@ -279,9 +279,17 @@ def main():
     missing = [(s, l) for s in sorted(SUBJECTS) for l in LEVELS.values() if len(bank[s][l]) != 50]
     if missing:
         raise SystemExit("Не всі набори мають по 50 питань: " + ", ".join(f"{s}/{l}" for s,l in missing))
+    # Public catalog must never contain answer keys or explanations.
+    public_bank = {
+        subject: {
+            level: [{"question": item["question"], "options": item["options"]} for item in questions]
+            for level, questions in levels.items()
+        }
+        for subject, levels in bank.items()
+    }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(bank, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Готово: {OUTPUT.relative_to(ROOT)} — {sum(len(q) for v in bank.values() for q in v.values())} питань")
+    OUTPUT.write_text(json.dumps(public_bank, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Готово: {OUTPUT.relative_to(ROOT)} — {sum(len(q) for v in bank.values() for q in v.values())} питань без ключів відповідей")
 
 if __name__ == "__main__":
     try: main()
