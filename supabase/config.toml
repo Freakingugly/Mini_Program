@@ -18,3 +18,6 @@ verify_jwt = true
 
 [functions.telegram-contact-webhook]
 verify_jwt = false
+
+[functions.verified-standard-quiz]
+verify_jwt = false
