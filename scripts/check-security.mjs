@@ -11,6 +11,8 @@ const deploy = read(".github/workflows/deploy-telegram-auth.yml");
 const config = read("supabase/config.toml");
 const indexes = read("supabase/migrations/202612140003_index_foreign_key_columns.sql");
 const roleLockdown = read("supabase/migrations/202612140004_lock_down_role_and_moderation_writes.sql");
+const ownerMigration = read("supabase/migrations/202612140005_immutable_root_owner.sql");
+const moderation = read("supabase/functions/moderation-admin/index.ts");
 
 check(submit.includes('.eq("moderation_status", "active")'), "Submission endpoint must reject hidden/removed tests.");
 check(submit.includes('.eq("is_published", true)'), "Submission endpoint must require published tests.");
@@ -25,6 +27,13 @@ check((indexes.match(/create index if not exists/g) || []).length === 13, "All 1
 check(roleLockdown.includes("revoke insert, update, delete on table public.user_roles from public, anon, authenticated"), "Direct browser role mutations must be revoked.");
 check(roleLockdown.includes('drop policy if exists "admin inserts roles"') && roleLockdown.includes('drop policy if exists "admin updates roles"') && roleLockdown.includes('drop policy if exists "admin deletes roles"'), "Direct role mutation policies must be removed.");
 check(roleLockdown.includes("new.moderation_status is distinct from old.moderation_status") && roleLockdown.includes("new.is_published is distinct from old.is_published"), "Moderation and publication state must be guarded at database level.");
+check(ownerMigration.includes("9d995594-9afa-4cb7-966b-660b5a15f6e9"), "Confirmed owner UUID must be pinned in the private root-owner registry.");
+check(ownerMigration.includes("private.guard_root_owner_roles") && ownerMigration.includes("private.guard_root_owner_profile") && ownerMigration.includes("private.guard_root_owner_auth_delete"), "Root owner roles, profile and Auth account must be protected in the database.");
+check(moderation.includes('const ROOT_OWNER_ID = "9d995594-9afa-4cb7-966b-660b5a15f6e9"'), "Admin API must recognize the confirmed root owner.");
+check(moderation.includes("Only the root owner can grant or revoke administrator roles"), "Only the root owner may grant or revoke admin roles.");
+check(moderation.includes("Only the root owner can change an administrator account status"), "Only the root owner may change administrator account status.");
+check(moderation.includes("Only the root owner can preassign administrator roles"), "Only the root owner may preassign admin roles.");
+
 
 check(deploy.includes('supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --yes') && !deploy.includes('supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt'), "Deployment workflow must preserve JWT verification for account reset.");
 

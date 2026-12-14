@@ -8,6 +8,7 @@ const cors = {
 const reply = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const allowedRoles = ["student", "teacher", "moderator", "admin"] as const;
+const ROOT_OWNER_ID = "9d995594-9afa-4cb7-966b-660b5a15f6e9";
 type Role = typeof allowedRoles[number];
 
 Deno.serve(async (req: Request) => {
@@ -28,6 +29,7 @@ Deno.serve(async (req: Request) => {
 
   const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const actorId = authData.user.id;
+  const isRootOwner = actorId === ROOT_OWNER_ID;
   const { data: actorProfile, error: actorProfileError } = await db
     .from("profiles").select("status").eq("id", actorId).maybeSingle();
   if (actorProfileError) return reply(500, { error: "Could not verify account status" });
@@ -54,7 +56,7 @@ Deno.serve(async (req: Request) => {
   const staffRequired = () => isModerator
     ? null
     : reply(403, { error: "Moderator or administrator permission required" });
-  const adminRequired = () => isAdmin
+  const adminRequired = () => (isAdmin || isRootOwner)
     ? null
     : reply(403, { error: "Administrator permission required" });
 
@@ -121,6 +123,12 @@ Deno.serve(async (req: Request) => {
       return reply(400, { error: "user_id, valid role and boolean enabled are required" });
     }
     if (userId === actorId) return reply(409, { error: "You cannot change your own roles from this panel" });
+    if (userId === ROOT_OWNER_ID && !isRootOwner) {
+      return reply(403, { error: "Only the root owner can manage the root owner account" });
+    }
+    if (role === "admin" && !isRootOwner) {
+      return reply(403, { error: "Only the root owner can grant or revoke administrator roles" });
+    }
     if (role === "student" && !enabled) return reply(400, { error: "The base student role cannot be removed" });
     const { data: targetUser, error: targetError } = await db.auth.admin.getUserById(userId);
     if (targetError || !targetUser.user) return reply(404, { error: "User not found" });
@@ -153,12 +161,18 @@ Deno.serve(async (req: Request) => {
       return reply(400, { error: "user_id and valid status are required" });
     }
     if (userId === actorId) return reply(409, { error: "You cannot change your own account status" });
+    if (userId === ROOT_OWNER_ID && !isRootOwner) {
+      return reply(403, { error: "Only the root owner can manage the root owner account" });
+    }
     const { data: targetProfile, error: targetProfileError } = await db.from("profiles").select("id,status").eq("id", userId).maybeSingle();
     if (targetProfileError) return reply(500, { error: "Could not load target account" });
     if (!targetProfile) return reply(404, { error: "User not found" });
     const { data: targetRoles, error: targetRolesError } = await db.from("user_roles").select("role").eq("user_id", userId);
     if (targetRolesError) return reply(500, { error: "Could not verify target permissions" });
     const targetRoleList = (targetRoles || []).map((r: any) => r.role);
+    if (targetRoleList.includes("admin") && !isRootOwner && status !== targetProfile.status) {
+      return reply(403, { error: "Only the root owner can change an administrator account status" });
+    }
     if (!isAdmin && targetRoleList.some((r: string) => r === "admin" || r === "moderator")) {
       return reply(403, { error: "Moderators cannot suspend administrators or moderators" });
     }
@@ -181,6 +195,9 @@ Deno.serve(async (req: Request) => {
     const rawPhone = String(body.phone || "").trim();
     const phone = rawPhone.replace(/[\s().-]/g, "");
     const role = String(body.role || "");
+    if (role === "admin" && !isRootOwner) {
+      return reply(403, { error: "Only the root owner can preassign administrator roles" });
+    }
     if (!/^\+[1-9][0-9]{7,14}$/.test(phone) || !["admin", "moderator"].includes(role)) {
       return reply(400, { error: "Вкажіть номер у міжнародному форматі +380… та роль адміністратора або модератора." });
     }
@@ -211,6 +228,13 @@ Deno.serve(async (req: Request) => {
     const denied = adminRequired(); if (denied) return denied;
     const id = String(body.assignment_id || "");
     if (!/^[0-9a-f-]{36}$/i.test(id)) return reply(400, { error: "Некоректний ідентифікатор призначення." });
+    const { data: existingAssignment, error: existingError } = await db.from("preassigned_roles")
+      .select("id,role,status").eq("id", id).maybeSingle();
+    if (existingError) return reply(500, { error: "Не вдалося перевірити попереднє призначення." });
+    if (!existingAssignment || existingAssignment.status !== "pending") return reply(409, { error: "Призначення вже використане або скасоване." });
+    if (existingAssignment.role === "admin" && !isRootOwner) {
+      return reply(403, { error: "Only the root owner can revoke administrator preassignments" });
+    }
     const { data, error } = await db.from("preassigned_roles").update({
       status: "revoked", revoked_by: actorId, revoked_at: new Date().toISOString(),
     }).eq("id", id).eq("status", "pending")
