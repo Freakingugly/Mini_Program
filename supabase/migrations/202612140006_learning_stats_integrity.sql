@@ -42,11 +42,11 @@ declare
   saved_at_ms numeric;
   current_index numeric;
 begin
-  if jsonb_typeof(new.snapshot) <> 'object'
-     or new.snapshot->>'version' <> '1'
-     or jsonb_typeof(new.snapshot->'questions') <> 'array'
-     or jsonb_typeof(new.snapshot->'savedAt') <> 'number'
-     or jsonb_typeof(new.snapshot->'currentIndex') <> 'number' then
+  if jsonb_typeof(new.snapshot) is distinct from 'object'
+     or new.snapshot->>'version' is distinct from '1'
+     or jsonb_typeof(new.snapshot->'questions') is distinct from 'array'
+     or jsonb_typeof(new.snapshot->'savedAt') is distinct from 'number'
+     or jsonb_typeof(new.snapshot->'currentIndex') is distinct from 'number' then
     raise exception 'Invalid learning progress snapshot'
       using errcode = '22023';
   end if;
