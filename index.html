@@ -2754,7 +2754,7 @@
       renderQuestion();
       if (progress.answeredCurrent) {
         const answer = state.userAnswers.find(item => item.questionIndex === state.currentIndex);
-        if (answer) restoreAnsweredQuestion(answer.selectedIndex);
+        if (answer) restoreAnsweredQuestion(Number.isInteger(answer.selectedUiIndex) ? answer.selectedUiIndex : answer.selectedIndex);
       }
       startTimer(false);
       switchScreen("screen-quiz");
