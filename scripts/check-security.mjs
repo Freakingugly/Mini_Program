@@ -9,6 +9,7 @@ const teacher = read("supabase/functions/teacher-tests/index.ts");
 const html = read("index.html");
 const deploy = read(".github/workflows/deploy-telegram-auth.yml");
 const config = read("supabase/config.toml");
+const indexes = read("supabase/migrations/202612140003_index_foreign_key_columns.sql");
 
 check(submit.includes('.eq("moderation_status", "active")'), "Submission endpoint must reject hidden/removed tests.");
 check(submit.includes('.eq("is_published", true)'), "Submission endpoint must require published tests.");
@@ -19,6 +20,7 @@ check(teacher.includes('time_limit_seconds,questions,created_at,updated_at'), "T
 check(html.includes("data-edit=") && html.includes("Редагувати"), "Teacher UI must expose edit action.");
 check(html.includes('action:editingTestId?"update":"create"'), "Teacher UI must route save to create/update.");
 check(config.includes('[functions.account-data-reset]\nverify_jwt = true'), "Account reset must require platform JWT verification.");
+check((indexes.match(/create index if not exists/g) || []).length === 13, "All 13 Supabase-reported unindexed foreign keys receive covering indexes.");
 check(deploy.includes('supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --yes') && !deploy.includes('supabase functions deploy account-data-reset --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt'), "Deployment workflow must preserve JWT verification for account reset.");
 
 let failed = false;
