@@ -1753,6 +1753,7 @@
       <div class="question-search-filters">
         <select id="question-search-subject" aria-label="Фільтр за предметом"><option value="all">Усі предмети</option></select>
         <select id="question-search-level" aria-label="Фільтр за рівнем"><option value="all">Усі рівні</option></select>
+        <select id="question-search-topic" aria-label="Фільтр за темою"><option value="all">Усі теми</option></select>
       </div>
       <div id="question-search-count" class="question-search-count">Завантаження бази запитань…</div>
       <div id="question-search-results" class="question-search-results"></div>
@@ -2530,6 +2531,100 @@
       renderHomeProgress();
     }
 
+    const QUESTION_TOPIC_RULES = {
+      anatomy: [
+        ["bones","Кістки, суглоби й м’язи",/кіст|хреб|суглоб|м’яз|м'я|muscul|clavicula|scapula|atlas|axis/i],
+        ["cardio","Серце та судини",/серц|міокард|коронар|артер|вен|кровообіг|екг|тиск|інфаркт|стенокард/i],
+        ["nervous","Нервова система",/нерв|моз|спинн|чутлив|рефлекс|зіниц|рогівк|афаз|інсульт|мозоч/i],
+        ["respiratory","Дихальна система",/леген|бронх|дихан|альвеол|плевр|пневмон/i],
+        ["digestive","Травна система",/шлунк|кишк|печін|жовч|підшлунк|стравох|перитон|апендик|холецист|панкреат/i],
+        ["urinary","Сечова та статева системи",/нирк|сеч|нефрон|клубоч|матк|яєч|простата/i],
+        ["endocrine","Ендокринна система",/щитоподіб|наднир|інсулін|гормон|гіпофіз|діабет|альдостерон/i],
+        ["sensory","Органи чуття",/око|вух|сітків|фоторецептор|акомодац|слух/i]
+      ],
+      biochemistry: [
+        ["proteins","Білки, амінокислоти й ферменти",/амінокислот|білк|фермент|ензим|пептид|колаген|еластин|гемоглобін/i],
+        ["carbs","Вуглеводи та їх обмін",/глюкоз|глікоген|гліколіз|галактоз|фруктоз|лактат|глюконеогенез/i],
+        ["lipids","Ліпіди та їх обмін",/ліпід|жирн.*кислот|холестерин|тригліцерид|кетон|карнітин|ліпаз/i],
+        ["energy","Енергетичний обмін",/атф|мітохондр|окисн.*фосфор|дихальн.*ланцюг|цикл.*кребс|енергет/i],
+        ["vitamins","Вітаміни та коферменти",/вітамін|кофермент|над\\+|надф|піридокс|тіамін|фолат|кобаламін/i],
+        ["genetics","Молекулярна біологія та генетика",/днк|рнк|ген|мутац|транскрипц|трансляц|мрнк|реплікац/i],
+        ["organ","Біохімія органів і клінічні маркери",/печін|нирк|підшлунк|амілаз|білірубін|сечовин|каталаз|трансферин/i]
+      ],
+      pharmacology: [
+        ["prescriptions","Рецептура та загальна фармакологія",/латин|рецепт|rp\\s*:|таблет|фармакокін|біодоступ|шлях введ/i],
+        ["cardio","Серцево-судинні препарати",/адреналін|адреноблок|гіпертенз|артеріальн.*тиск|діурет|іапф|сартан|нітрат|антиаритм|ніфедипін|еналаприл|лозартан/i],
+        ["antimicrobials","Антибактеріальні та протигрибкові засоби",/антибіот|пеніцил|цефалоспор|макролід|фторхінолон|протигриб|флуконазол|меропенем|азитроміцин/i],
+        ["cns","Препарати нервової системи",/нейролепт|антидепрес|седатив|анестез|опіоїд|морфін|мігрень|протисудом|діазепам|сертралін/i],
+        ["endocrine","Гормональні та протизапальні засоби",/глюкокортикоїд|преднізолон|дексаметазон|інсулін|тиреоїд|гормон|нпзп|протизапаль/i],
+        ["gi","Препарати травної та дихальної систем",/виразк|антацид|омепразол|сукральфат|вісмут|бронхолі|тіотроп|метоклопрамід|лоперамід/i],
+        ["toxicology","Отруєння та антидоти",/антидот|отруєн|передоз|налоксон|атропін|токсич|інтоксикац/i],
+        ["hemostasis","Антикоагулянти та гемостаз",/гепарин|варфарин|мно|inr|транексам|антикоагулянт|тромболіз|клопідогрель|ривароксабан/i]
+      ],
+      microbiology: [
+        ["bacteria","Бактеріологія",/бактер|стафілок|стрепток|клострид|коринебактер|вібріон|ешерих|сальмонел|мікобактер|спірохет|грам|анаероб|мікоплазм|трепонем/i],
+        ["viruses","Вірусологія",/вірус|віл|гепатит|герпес|грип|коронавірус|віріон/i],
+        ["fungi","Мікологія та паразитологія",/гриб|кандид|аспергіл|паразит|гельмінт|маляр|найпростіш|амеб/i],
+        ["immunity","Імунологія",/імун|антитіл|лімфоцит|комплемент|гіперчутлив|алергі|фагоцит|азкц/i],
+        ["diagnostics","Мікробіологічна діагностика",/посів|мазок|фарбув|нейссер|пцр|іфа|серолог|діагност|антибіотикограм/i],
+        ["prevention","Профілактика та інфекційний контроль",/профілакт|дезінфек|стериліз|асептик|антисептик|щеплен|вакцин/i],
+        ["antimicrobials","Антимікробні препарати",/антибіот|пеніцил|амоксицил|флуконазол|ацикловір|аміноглікозид|тетрациклін|β-лактам/i]
+      ],
+      physiology: [
+        ["cardio","Серцево-судинна фізіологія",/серц|екг|артеріальн.*тиск|пульс|кровообіг|судин|гемодинам|чсс/i],
+        ["respiratory","Фізіологія дихання",/дихан|леген|газообмін|альвеол|кисень|вуглекисл|спірометр/i],
+        ["renal","Нирки, вода й електроліти",/нирк|сеч|клубоч|фільтрац|реабсорб|осмот|електроліт|кислотно-основ/i],
+        ["nervous","Нервова система та аналізатори",/нерв|моз|рефлекс|потенціал дії|деполяризац|синапс|сон|ееg|чутлив|вестибуляр|око|вух/i],
+        ["muscles","М’язи та нервово-м’язова передача",/м’яз|м'я|скороч|актин|міозин|кальцій|нервово-м/i],
+        ["endocrine","Ендокринна регуляція",/гормон|інсулін|глюкагон|щитоподіб|наднир|гіпофіз|тироксин/i],
+        ["digestive","Травлення та обмін речовин",/травлен|шлунк|кишк|фермент|жовч|метабол|глюкоз|ліпід/i],
+        ["blood","Кров і гомеостаз",/кров|еритроцит|лейкоцит|гемоглобін|гемостаз|згорт|імун/i]
+      ],
+      pathology: [
+        ["cell","Клітинне ушкодження, адаптація та смерть",/атроф|гіпертроф|гіперплаз|метаплаз|апоптоз|некроз|дистроф|ішем|клітин/i],
+        ["inflammation","Запалення та відновлення",/запален|ексудац|медіатор|набряк|репарац|регенерац|рубц|загоєн/i],
+        ["hemodynamic","Порушення кровообігу та гемодинаміки",/тромб|ембол|інфаркт|крововилив|гіперем|стаз|шок|набряк легень|атеросклероз/i],
+        ["neoplasia","Пухлини та онкопатологія",/пухлин|рак|карцином|сарком|метастаз|канцер|tp53|онкоген/i],
+        ["immune","Імунопатологія",/анафілакс|гіперчутлив|аутоімун|імунодефіцит|алергі|антитіл/i],
+        ["blood","Патологія крові та гіпоксія",/еритроцит|лейкоцит|гемоглобін|гематокрит|ретикулоцит|шое|гіпокс|анемі/i],
+        ["systemic","Патологія органів і систем",/печін|нирк|серц|леген|моз|шлунк|кишк|підшлунк|цукров.*діабет/i]
+      ],
+      therapy: [
+        ["cardiology","Кардіологія",/серц|інфаркт|стенокард|артеріальн.*тиск|гіпертенз|серцев.*недостат|аритм|коронар|атеросклероз/i],
+        ["pulmonology","Пульмонологія",/леген|бронх|астм|хобл|пневмон|дихальн.*недостат|сатурац|задишк/i],
+        ["gastro","Гастроентерологія та гепатологія",/шлунк|кишк|печін|жовч|підшлунк|гепатит|панкреат|виразк|рефлюкс/i],
+        ["endocrine","Ендокринологія та діабет",/діабет|глікован|hba1c|інсулін|щитоподіб|тиреотокс|гіпотиреоз|ендокрин/i],
+        ["nephrology","Нефрологія",/нирк|нефропат|креатинін|протеїнур|клубоч|сечовин/i],
+        ["hematology","Гематологія",/анемі|гемоглобін|еритроцит|лейкоцит|тромбоцит|коагул|гемостаз/i],
+        ["rheumatology","Ревматологія та системні хвороби",/ревмат|артрит|вовчак|подагр|васкуліт|сполучн.*тканин/i],
+        ["emergency","Невідкладні стани",/шок|кома|реанімац|невідклад|гостр|інсульт|інфаркт|анафілакс|отруєн/i],
+        ["labs","Лабораторні показники та діагностика",/нормальн|концентрац|рівень|феритин|білірубін|сечова кислота|лейкоцит|гемоглобін|мно|inr|ттг|тиреотроп|загальн.*білок|аналіз сечі|шое/i]
+      ],
+      surgery: [
+        ["acute_abdomen","Гостра абдомінальна хірургія",/живот|епігастр|перитон|апендиц|кишков.*непрохід|перфорац|виразк|гостр.*живіт/i],
+        ["hepatobiliary","Печінка, жовчні шляхи та підшлункова",/жовч|холецист|холанг|печін|підшлунк|панкреат|білірубін/i],
+        ["trauma","Травми, кровотечі та опіки",/травм|кровотеч|джгут|опік|перелом|шок|поран|рана|гемор/i],
+        ["vascular","Судинна хірургія",/артер|вен|аневризм|тромбоз|ішемі|варикоз|судин/i],
+        ["wounds","Рани та хірургічна інфекція",/рана|гнійн|абсцес|флегмон|сепсис|інфекц|антисептик|асептик/i],
+        ["hernia","Грижі та проктологія",/гриж|пахвин|гемор|прям.*кишк|анальн/i],
+        ["perioperative","Передопераційна підготовка та анестезія",/анестез|наркоз|передоперац|післяоперац|знебол|інтубац|лідокаїн/i],
+        ["surgical_anatomy","Хірургічна анатомія та термінологія",/латин|laparotomia|splenectomia|торакотом|трикутник кало|жиров.*прив/i],
+        ["diagnostics","Діагностика та хірургічна тактика",/обстеж|рентген|узд|кт |тактик|першочергов|метод дослідж|діагноз/i]
+      ]
+    };
+    const QUESTION_TOPIC_FALLBACK = {
+      anatomy:"Загальна анатомія та інше", biochemistry:"Інші біохімічні процеси",
+      pharmacology:"Інші препарати", microbiology:"Інші мікробіологічні теми",
+      physiology:"Інші фізіологічні теми", pathology:"Інші патологічні процеси",
+      therapy:"Інші терапевтичні теми", surgery:"Інші хірургічні теми"
+    };
+    function classifyQuestionTopic(subjectId, question) {
+      const source = [question?.question || "", ...(question?.options || [])].join(" ");
+      const match = (QUESTION_TOPIC_RULES[subjectId] || []).find(rule => rule[2].test(source));
+      return match ? { id: subjectId + ":" + match[0], label: match[1] }
+        : { id: subjectId + ":other", label: QUESTION_TOPIC_FALLBACK[subjectId] || "Інше" };
+    }
+
     /* ==================== ПОШУК ЗАПИТАНЬ ==================== */
     function initQuestionSearchFilters() {
       const subjectSelect = document.getElementById("question-search-subject");
@@ -2544,6 +2639,26 @@
         const option = document.createElement("option");
         option.value = level.id; option.textContent = level.short; levelSelect.appendChild(option);
       });
+      updateQuestionSearchTopicOptions();
+    }
+
+    function updateQuestionSearchTopicOptions() {
+      const topicSelect = document.getElementById("question-search-topic");
+      if (!topicSelect) return;
+      const previous = topicSelect.value || "all";
+      const subjectId = document.getElementById("question-search-subject").value;
+      const subjects = subjectId === "all" ? SUBJECTS : SUBJECTS.filter(item => item.id === subjectId);
+      const options = new Map();
+      subjects.forEach(subject => {
+        (QUESTION_TOPIC_RULES[subject.id] || []).forEach(rule => options.set(subject.id + ":" + rule[0], rule[1]));
+        options.set(subject.id + ":other", QUESTION_TOPIC_FALLBACK[subject.id]);
+      });
+      topicSelect.innerHTML = '<option value="all">Усі теми</option>';
+      [...options.entries()].sort((a,b) => a[1].localeCompare(b[1],"uk")).forEach(([id,label]) => {
+        const option = document.createElement("option");
+        option.value = id; option.textContent = label; topicSelect.appendChild(option);
+      });
+      topicSelect.value = options.has(previous) ? previous : "all";
     }
 
     let questionSearchIndex = null;
@@ -2556,6 +2671,7 @@
           questions.forEach((question, index) => {
             questionSearchIndex.push({
               subject, level, question, index,
+              topic: classifyQuestionTopic(subject.id, question),
               searchable: [question.question, ...(question.options || []), question.explanation || ""]
                 .join(" ").toLocaleLowerCase("uk")
             });
@@ -2570,9 +2686,11 @@
       const query = document.getElementById("question-search-input").value.trim().toLocaleLowerCase("uk");
       const subjectId = document.getElementById("question-search-subject").value;
       const levelId = document.getElementById("question-search-level").value;
+      const topicId = document.getElementById("question-search-topic").value;
       const results = getQuestionSearchIndex().filter(item =>
         (subjectId === "all" || item.subject.id === subjectId) &&
         (levelId === "all" || item.level.id === levelId) &&
+        (topicId === "all" || item.topic.id === topicId) &&
         (!query || item.searchable.includes(query))
       );
       const wrap = document.getElementById("question-search-results");
@@ -2585,7 +2703,7 @@
         const button = document.createElement("button");
         button.type = "button"; button.className = "question-search-result";
         const meta = document.createElement("small");
-        meta.textContent = `${item.subject.label} • ${item.level.short} • №${item.index + 1}`;
+        meta.textContent = `${item.subject.label} • ${item.level.short} • ${item.topic.label} • №${item.index + 1}`;
         const title = document.createElement("strong");
         title.textContent = item.question.question;
         button.append(meta,title);
@@ -3666,6 +3784,8 @@
       document.getElementById("question-search-input").value = "";
       document.getElementById("question-search-subject").value = "all";
       document.getElementById("question-search-level").value = "all";
+      document.getElementById("question-search-topic").value = "all";
+      updateQuestionSearchTopicOptions();
       switchScreen("screen-question-search");
       await renderQuestionSearch();
     });
@@ -3681,8 +3801,12 @@
       }, 120);
     }
     document.getElementById("question-search-input").addEventListener("input", scheduleQuestionSearch);
-    document.getElementById("question-search-subject").addEventListener("change", renderQuestionSearch);
+    document.getElementById("question-search-subject").addEventListener("change", () => {
+      updateQuestionSearchTopicOptions();
+      renderQuestionSearch();
+    });
     document.getElementById("question-search-level").addEventListener("change", renderQuestionSearch);
+    document.getElementById("question-search-topic").addEventListener("change", renderQuestionSearch);
 
     initQuestionSearchFilters();
     document.getElementById("btn-start-test").addEventListener("click", startQuiz);
