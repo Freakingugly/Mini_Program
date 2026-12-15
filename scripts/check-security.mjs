@@ -9,18 +9,23 @@ const teacher = read("supabase/functions/teacher-tests/index.ts");
 const html = read("index.html");
 const deploy = read(".github/workflows/deploy-telegram-auth.yml");
 const config = read("supabase/config.toml");
-const indexes = read("supabase/migrations/202612140003_index_foreign_key_columns.sql");
-const roleLockdown = read("supabase/migrations/202612140004_lock_down_role_and_moderation_writes.sql");
-const ownerMigration = read("supabase/migrations/202612140005_immutable_root_owner.sql");
+const indexes = read("supabase/migrations/20261214080738_index_foreign_key_columns.sql");
+const roleLockdown = read("supabase/migrations/20261214081300_lock_down_role_and_moderation_writes.sql");
+const ownerMigration = read("supabase/migrations/20261214081644_immutable_root_owner.sql");
 const moderation = read("supabase/functions/moderation-admin/index.ts");
-const learningMigration = read("supabase/migrations/202612140006_learning_stats_integrity.sql");
-const verifiedMigration = read("supabase/migrations/202612140007_verified_quiz_tables.sql");
+const learningMigration = read("supabase/migrations/20261214082131_learning_stats_integrity.sql");
+const verifiedMigration = read("supabase/migrations/20261214083654_verified_quiz_tables.sql");
 const verifiedFunction = read("supabase/functions/verified-standard-quiz/index.ts");
 const publicBank = JSON.parse(read("data/tests.json"));
+const difficultyMigration = read("supabase/migrations/20261214122129_add_question_bank_difficulty.sql");
+const anonBankMigration = read("supabase/migrations/20261215085447_revoke_anon_teacher_question_bank.sql");
+const migrationFiles = fs.readdirSync(path.join(process.cwd(), "supabase/migrations")).filter(name => name.endsWith(".sql"));
+const migrationVersions = migrationFiles.map(name => name.split("_")[0]);
 
 check(submit.includes('.eq("moderation_status", "active")'), "Submission endpoint must reject hidden/removed tests.");
 check(submit.includes('.eq("is_published", true)'), "Submission endpoint must require published tests.");
 check(teacher.includes('if(action==="update")'), "Teacher API must support updating own tests.");
+check(teacher.includes('if(action==="bank_list")') && teacher.includes('if(action==="bank_save")') && teacher.includes('if(action==="bank_delete")'), "Teacher API must preserve question-bank management actions.");
 check(teacher.includes('.eq("owner_id",uid).neq("moderation_status","removed")'), "Teacher updates must be owner-scoped and reject removed tests.");
 check(teacher.includes('is_published:false'), "Editing a test must unpublish it until re-reviewed.");
 check(teacher.includes('time_limit_seconds,questions,created_at,updated_at'), "Teacher list must include question data for editing.");
@@ -29,6 +34,9 @@ check(html.includes('<span>Середній результат</span>') && html.
 check(html.includes('action:editingTestId?"update":"create"'), "Teacher UI must route save to create/update.");
 check(config.includes('[functions.account-data-reset]\nverify_jwt = true'), "Account reset must require platform JWT verification.");
 check((indexes.match(/create index if not exists/g) || []).length === 13, "All 13 Supabase-reported unindexed foreign keys receive covering indexes.");
+check(new Set(migrationVersions).size === migrationVersions.length, "Every migration filename has a unique version prefix.");
+check(difficultyMigration.includes("teacher_question_bank_difficulty_check") && difficultyMigration.includes("DEFAULT 'medium'"), "Question-bank difficulty schema change is reproducible.");
+check(anonBankMigration.includes("REVOKE ALL PRIVILEGES ON TABLE public.teacher_question_bank FROM anon"), "Anonymous clients cannot access the teacher question bank.");
 check(roleLockdown.includes("revoke insert, update, delete on table public.user_roles from public, anon, authenticated"), "Direct browser role mutations must be revoked.");
 check(roleLockdown.includes('drop policy if exists "admin inserts roles"') && roleLockdown.includes('drop policy if exists "admin updates roles"') && roleLockdown.includes('drop policy if exists "admin deletes roles"'), "Direct role mutation policies must be removed.");
 check(roleLockdown.includes("new.moderation_status is distinct from old.moderation_status") && roleLockdown.includes("new.is_published is distinct from old.is_published"), "Moderation and publication state must be guarded at database level.");
@@ -52,7 +60,7 @@ check(deploy.includes('supabase functions deploy account-data-reset --project-re
 check(Object.values(publicBank).every(levels => Object.values(levels).every(questions => questions.every(q => !Object.prototype.hasOwnProperty.call(q, "correctIndex") && !Object.prototype.hasOwnProperty.call(q, "explanation")))), "Public question catalog must not expose answer keys or explanations.");
 check(html.includes('let TEST_BANK = {};') && html.includes('functions.invoke("verified-standard-quiz"'), "Standard quizzes must use the server grading endpoint without an embedded answer bank.");
 check(verifiedMigration.includes("private.quiz_question_banks") && verifiedMigration.includes("public.verified_quiz_attempts"), "Trusted answer bank and verified attempt storage must be server-side.");
-check(verifiedFunction.includes("correctIndex") && verifiedFunction.includes('p?.action==="submit"') && verifiedFunction.includes('p?.action==="start"'), "Server endpoint must grade submitted answers against the private bank.");
+check(verifiedFunction.includes("correctIndex") && verifiedFunction.includes('p?.action==="submit"') && verifiedFunction.includes('p?.action==="start"') && verifiedFunction.includes('p?.action==="check_answer"'), "Server endpoint must grade submitted answers and immediate feedback against the private bank.");
 check(verifiedMigration.includes("revoke all on table public.verified_quiz_attempts from public, anon, authenticated") && verifiedMigration.includes("grant select on table public.verified_quiz_attempts to authenticated"), "Browser users may read their verified history but cannot create or edit scores.");
 let failed = false;
 for (const item of checks) {
