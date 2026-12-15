@@ -38,6 +38,33 @@ Deno.serve(async(req:Request)=>{
   if(se||!session)return json(500,{error:"Could not create quiz session"});
   return json(200,{session_id:session.id,questions:indices.map((bankIndex:number)=>({bankIndex,question:qs[bankIndex].question,options:qs[bankIndex].options}))});
  }
+ if(p?.action==="check_answer"){
+  const sid=String(p.session_id||""),qi=p.question_index,si=p.selected_index;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sid)||!Number.isInteger(qi)||qi<0||!Number.isInteger(si)||si<0||si>3)return json(400,{error:"A valid session, question and selected option are required"});
+  const {data:s,error:se}=await admin.schema("private").from("quiz_sessions").select("id,user_id,subject_id,difficulty_id,question_indices,expires_at,completed_at").eq("id",sid).maybeSingle();
+  if(se)return json(500,{error:"Could not load quiz session"});
+  if(!s)return json(404,{error:"Quiz session not found"});
+  if((s.user_id||null)!==userId)return json(403,{error:"Quiz session belongs to another account"});
+  if(s.completed_at)return json(409,{error:"Quiz session is already completed"});
+  if(Date.parse(s.expires_at)<=Date.now())return json(410,{error:"Quiz session expired; start a new test"});
+  if(!(s.question_indices as number[]).includes(qi))return json(400,{error:"Question does not belong to this session"});
+  const {data:row,error:be}=await admin.schema("private").from("quiz_question_banks").select("questions").eq("subject_id",s.subject_id).maybeSingle();
+  if(be||!row?.questions)return json(500,{error:"Trusted question bank is unavailable"});
+  const qs=row.questions[s.difficulty_id],q=Array.isArray(qs)?qs[qi]:null;
+  if(!q||!Array.isArray(q.options)||si>=q.options.length||!Number.isInteger(q.correctIndex))return json(500,{error:"Trusted question data is invalid"});
+  const isCorrect=si===q.correctIndex;
+  const {error:insertError}=await admin.schema("private").from("quiz_session_feedback").insert({session_id:s.id,question_index:qi,selected_index:si,is_correct:isCorrect});
+  if(insertError){
+   if(insertError.code==="23505"){
+    const {data:prior,error:priorError}=await admin.schema("private").from("quiz_session_feedback").select("selected_index,is_correct").eq("session_id",s.id).eq("question_index",qi).maybeSingle();
+    if(priorError)return json(500,{error:"Could not load saved answer feedback"});
+    if(prior&&prior.selected_index===si)return json(200,{is_correct:prior.is_correct,explanation:q.explanation||"",duplicate:true});
+    return json(409,{error:"An answer has already been checked for this question"});
+   }
+   return json(500,{error:"Could not save answer feedback"});
+  }
+  return json(200,{is_correct:isCorrect,explanation:q.explanation||""});
+ }
  if(p?.action==="submit"){
   const sid=String(p.session_id||"");
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sid)||!Array.isArray(p.answers)||p.answers.length>500)return json(400,{error:"session_id and a valid answers array are required"});
