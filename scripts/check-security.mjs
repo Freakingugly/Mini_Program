@@ -26,7 +26,7 @@ check(submit.includes('.eq("moderation_status", "active")'), "Submission endpoin
 check(submit.includes('.eq("is_published", true)'), "Submission endpoint must require published tests.");
 check(teacher.includes('if(action==="update")'), "Teacher API must support updating own tests.");
 check(teacher.includes('if(action==="bank_list")') && teacher.includes('if(action==="bank_save")') && teacher.includes('if(action==="bank_delete")'), "Teacher API must preserve question-bank management actions.");
-check(teacher.includes('.eq("owner_id",uid).neq("moderation_status","removed")'), "Teacher updates must be owner-scoped and reject removed tests.");
+check(teacher.includes('userDb.rpc("update_teacher_custom_test"'), "Teacher updates must delegate to the protected database RPC.");
 check(teacher.includes('is_published:false'), "Editing a test must unpublish it until re-reviewed.");
 check(teacher.includes('time_limit_seconds,questions,created_at,updated_at'), "Teacher list must include question data for editing.");
 check(html.includes("data-edit=") && html.includes("Редагувати"), "Teacher UI must expose edit action.");
