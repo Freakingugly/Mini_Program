@@ -21,6 +21,7 @@ const difficultyMigration = read("supabase/migrations/20261214122129_add_questio
 const anonBankMigration = read("supabase/migrations/20261215085447_revoke_anon_teacher_question_bank.sql");
 const teacherBankHardening = read("supabase/migrations/20270101184126_secure_teacher_question_bank.sql");
 const timingMigration = read("supabase/migrations/20270101184153_server_authoritative_test_timing.sql");
+const timingOptimization = read("supabase/migrations/20270101184406_optimize_verified_quiz_and_session_indexes.sql");
 const startAttempt = read("supabase/functions/start-test-attempt/index.ts");
 const migrationFiles = fs.readdirSync(path.join(process.cwd(), "supabase/migrations")).filter(name => name.endsWith(".sql"));
 const migrationVersions = migrationFiles.map(name => name.split("_")[0]);
@@ -65,6 +66,10 @@ check(html.includes('let TEST_BANK = {};') && html.includes('functions.invoke("v
 check(verifiedMigration.includes("private.quiz_question_banks") && verifiedMigration.includes("public.verified_quiz_attempts"), "Trusted answer bank and verified attempt storage must be server-side.");
 check(verifiedFunction.includes("correctIndex") && verifiedFunction.includes('p?.action==="submit"') && verifiedFunction.includes('p?.action==="start"') && verifiedFunction.includes('p?.action==="check_answer"'), "Server endpoint must grade submitted answers and immediate feedback against the private bank.");
 check(verifiedMigration.includes("revoke all on table public.verified_quiz_attempts from public, anon, authenticated") && verifiedMigration.includes("grant select on table public.verified_quiz_attempts to authenticated"), "Browser users may read their verified history but cannot create or edit scores.");
+check(timingOptimization.includes("test_attempt_sessions_student_started_idx") &&
+  timingOptimization.includes("(select auth.uid())") &&
+  timingOptimization.includes("(select public.is_active_user())"),
+  "Test-session foreign keys and verified-quiz RLS helper calls must be indexed/optimized.");
 check(teacherBankHardening.includes("revoke all privileges on table public.teacher_question_bank from public, anon, authenticated") &&
   teacherBankHardening.includes("grant all privileges on table public.teacher_question_bank to service_role"),
   "Teacher question bank must be accessible only to trusted server-side functions.");
