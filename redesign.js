@@ -74,6 +74,7 @@
   };
   const history=()=>safeHistory().sort((a,b)=>Date.parse(b.date||b.completed_at||0)-Date.parse(a.date||a.completed_at||0));
   const show = (id) => {
+    document.body.classList.add("ml-redesign-active");
     if (typeof switchScreen==="function") switchScreen(id);
     if(id==="screen-dashboard") renderDashboard();
     if(id==="screen-statistics") renderStatistics();
@@ -757,6 +758,7 @@
 
   const setupNavigation = () => {
     const nav=document.querySelector(".home-bottom-nav"); if(!nav)return;
+    document.body.classList.add("ml-redesign-active");
     const existing=[
       ["btn-nav-home","Головна","⌂","screen-dashboard"],
       ["btn-nav-learning","Навчання","▤","screen-learning"],
