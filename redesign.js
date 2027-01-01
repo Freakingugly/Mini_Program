@@ -108,9 +108,9 @@
     const grid=make("div","ml-actions-grid");
     grid.append(
       makeAction("🧠","Звичайні тести","Предмети, рівні складності та тренування",()=>show("screen-home")),
-      makeAction("📚","Бібліотека","Спільні й особисті навчальні матеріали",()=>{if(typeof openLibrary==="function")openLibrary();else show("screen-library");}),
-      makeAction("☆","Обрані запитання","Збережені питання для повторення",()=>{if(typeof renderFavorites==="function")renderFavorites();show("screen-favorites");}),
-      makeAction("⌕","Пошук запитань","Знайди питання за предметом і темою",()=>{show("screen-question-search");if(typeof renderQuestionSearch==="function")renderQuestionSearch();})
+      makeAction("📚","Бібліотека","Спільні й особисті навчальні матеріали",()=>{$("btn-open-library")?.click();}),
+      makeAction("☆","Обрані запитання","Збережені питання для повторення",()=>{$("btn-nav-favorites")?.click();}),
+      makeAction("⌕","Пошук запитань","Знайди питання за предметом і темою",()=>{$("btn-open-question-search")?.click();})
     );
     screen.append(header,grid);
   };
