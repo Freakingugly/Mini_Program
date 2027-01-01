@@ -91,7 +91,7 @@ check(html.includes('functions.invoke("start-test-attempt"') &&
   !html.includes("elapsed_seconds:elapsed") &&
   html.includes("Час вичерпано. Надсилаємо відповіді…"),
   "Teacher test UI must start a server session and submit without trusting browser elapsed time.");
-check(config.includes("[functions.start-test-attempt]\\nverify_jwt = false") &&
+check(config.includes("[functions.start-test-attempt]\nverify_jwt = false") &&
   deploy.includes("functions deploy start-test-attempt --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes"),
   "The guest-compatible start-session function must be configured and deployed.");
 
