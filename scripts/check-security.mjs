@@ -19,6 +19,9 @@ const verifiedFunction = read("supabase/functions/verified-standard-quiz/index.t
 const publicBank = JSON.parse(read("data/tests.json"));
 const difficultyMigration = read("supabase/migrations/20261214122129_add_question_bank_difficulty.sql");
 const anonBankMigration = read("supabase/migrations/20261215085447_revoke_anon_teacher_question_bank.sql");
+const teacherBankHardening = read("supabase/migrations/20270101184126_secure_teacher_question_bank.sql");
+const timingMigration = read("supabase/migrations/20270101184153_server_authoritative_test_timing.sql");
+const startAttempt = read("supabase/functions/start-test-attempt/index.ts");
 const migrationFiles = fs.readdirSync(path.join(process.cwd(), "supabase/migrations")).filter(name => name.endsWith(".sql"));
 const migrationVersions = migrationFiles.map(name => name.split("_")[0]);
 
@@ -62,6 +65,31 @@ check(html.includes('let TEST_BANK = {};') && html.includes('functions.invoke("v
 check(verifiedMigration.includes("private.quiz_question_banks") && verifiedMigration.includes("public.verified_quiz_attempts"), "Trusted answer bank and verified attempt storage must be server-side.");
 check(verifiedFunction.includes("correctIndex") && verifiedFunction.includes('p?.action==="submit"') && verifiedFunction.includes('p?.action==="start"') && verifiedFunction.includes('p?.action==="check_answer"'), "Server endpoint must grade submitted answers and immediate feedback against the private bank.");
 check(verifiedMigration.includes("revoke all on table public.verified_quiz_attempts from public, anon, authenticated") && verifiedMigration.includes("grant select on table public.verified_quiz_attempts to authenticated"), "Browser users may read their verified history but cannot create or edit scores.");
+check(teacherBankHardening.includes("revoke all privileges on table public.teacher_question_bank from public, anon, authenticated") &&
+  teacherBankHardening.includes("grant all privileges on table public.teacher_question_bank to service_role"),
+  "Teacher question bank must be accessible only to trusted server-side functions.");
+check(timingMigration.includes("create table if not exists public.test_attempt_sessions") &&
+  timingMigration.includes("test_attempts_attempt_session_id_uidx") &&
+  timingMigration.includes("revoke all privileges on table public.test_attempt_sessions from public, anon, authenticated"),
+  "Server-issued attempt sessions must be private and idempotent.");
+check(startAttempt.includes("test_attempt_sessions") &&
+  startAttempt.includes("auth.getUser(jwt)") &&
+  startAttempt.includes("moderation_status"),
+  "Starting a custom test must create a server session after participant and test validation.");
+check(submit.includes("attempt_session_id") &&
+  submit.includes("Date.now() - startedAtMs") &&
+  !submit.includes("payload.elapsed_seconds") &&
+  !submit.includes("payload.guest_name"),
+  "Submission time and guest identity must come from the server-issued session, not browser payload.");
+check(html.includes('functions.invoke("start-test-attempt"') &&
+  html.includes("attempt_session_id:customTestFlow.sessionId") &&
+  !html.includes("elapsed_seconds:elapsed") &&
+  html.includes("Час вичерпано. Надсилаємо відповіді…"),
+  "Teacher test UI must start a server session and submit without trusting browser elapsed time.");
+check(config.includes("[functions.start-test-attempt]\\nverify_jwt = false") &&
+  deploy.includes("functions deploy start-test-attempt --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes"),
+  "The guest-compatible start-session function must be configured and deployed.");
+
 let failed = false;
 for (const item of checks) {
   if (item.condition) console.log("PASS", item.message);
