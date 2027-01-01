@@ -195,7 +195,7 @@
     importPanel.append(make("h2","ml-section-title","Імпорт запитань"));
     importPanel.append(make("p","ml-note","Підтримуються Word (.docx), Excel (.xlsx, .xls) і PDF. Після розпізнавання перевір запитання та правильні відповіді перед імпортом."));
     const fileInput=make("input","ml-krok-input");fileInput.type="file";fileInput.accept=".docx,.xlsx,.xls,.pdf,application/pdf";
-    const importStatus=make("p","ml-note","Файл ще не вибрано.");
+    const importStatus=make("p","ml-note","Файл ще не вибрано. Для кожного запитання потрібні п’ять варіантів A–E.");
     const importPreview=make("div","ml-krok-import-preview");
     const publishImported=make("input","");publishImported.type="checkbox";
     const publishImportedLabel=make("label","ml-krok-publish");publishImportedLabel.append(publishImported,make("span","","Опублікувати імпортовані запитання одразу"));
@@ -209,17 +209,17 @@
     const parseTextQuestions=(raw)=>{
       const lines=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean),out=[];
       let current=null;
-      const flush=()=>{if(current){if(current.prompt&&current.options.length>=2)out.push(current);current=null;}};
+      const flush=()=>{if(current){if(current.prompt&&current.options.length===5)out.push(current);current=null;}};
       for(const line of lines){
-        const ans=line.match(/^(?:правильн(?:а|ий)\s+відповідь|відповідь|answer|ключ)\s*[:：-]\s*([А-ДA-E1-8])/i);
-        if(ans&&current){const v=ans[1].toUpperCase();current.correct_index=/^[1-8]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7}[v]??-1);continue;}
-        const opt=line.match(/^(?:([А-ДA-H])|([1-8]))[).:\-]\s*(.+)$/i);
+        const ans=line.match(/^(?:правильн(?:а|ий)\s+відповідь|відповідь|answer|ключ)\s*[:：-]\s*([А-ДA-E1-5])/i);
+        if(ans&&current){const v=ans[1].toUpperCase();current.correct_index=/^[1-5]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4}[v]??-1);continue;}
+        const opt=line.match(/^(?:([А-ДA-E])|([1-5]))[).:\-]\s*(.+)$/i);
         if(opt&&current){current.options.push(opt[3].trim());continue;}
         const numbered=line.match(/^(?:питання\s*)?\d+[).:\-]\s*(.+)$/i);
         if(numbered){flush();current={prompt:numbered[1],options:[],correct_index:-1};continue;}
         if(!current){current={prompt:line,options:[],correct_index:-1};continue;}
         if(!current.options.length)current.prompt+=" "+line;
-        else if(current.options.length<8)current.options.push(line);
+        else if(current.options.length<5)current.options.push(line);
       }
       flush();return out;
     };
@@ -233,7 +233,7 @@
       if(qi<0||oi.some(x=>x<0)||ci<0)throw new Error("У таблиці потрібні стовпці: Питання, Варіант 1–5, Правильна відповідь.");
       return rows.slice(1).filter(r=>r[qi]).map(r=>{
         const options=oi.map(i=>String(r[i]||"").trim()),v=String(r[ci]||"").trim().toUpperCase();
-        const idx=/^[1-8]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7}[v]??options.findIndex(x=>norm(x)===norm(v)));
+        const idx=/^[1-5]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4}[v]??options.findIndex(x=>norm(x)===norm(v)));
         return {prompt:r[qi],options,correct_index:idx};
       });
     };
@@ -279,9 +279,9 @@
           questions=parseTextQuestions(await extractPdfText(file));
         }else throw new Error("Формат файлу не підтримується.");
         questions=questions.map(q=>({prompt:String(q.prompt||"").trim(),options:(q.options||[]).map(x=>String(x||"").trim()),correct_index:Number(q.correct_index)}));
-        const invalid=questions.filter(q=>!q.prompt||q.options.length<2||q.options.length>8||q.options.some(x=>!x)||!Number.isInteger(q.correct_index)||q.correct_index<0||q.correct_index>=q.options.length);
-        if(!questions.length)throw new Error("Не вдалося знайти запитання. Перевір структуру документа та позначення правильних відповідей.");
-        if(questions.length>500)throw new Error("За один раз можна імпортувати не більше 500 запитань.");
+        const invalid=questions.filter(q=>!q.prompt||q.options.length!==5||q.options.some(x=>!x)||!Number.isInteger(q.correct_index)||q.correct_index<0||q.correct_index>=5);
+        if(!questions.length)throw new Error("Не вдалося знайти запитання з п’ятьма варіантами A–E та правильною відповіддю.");
+        if(questions.length>100)throw new Error("За один раз можна імпортувати не більше 100 запитань. Розділи файл на кілька частин.");
         if(invalid.length)throw new Error("Є "+invalid.length+" запитань із помилками або без правильної відповіді. Виправ документ і повтори імпорт.");
         pendingKrokImport=questions;
         importStatus.textContent="Розпізнано "+questions.length+" запитань. Перевір приклади нижче.";
