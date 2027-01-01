@@ -113,26 +113,224 @@
     );
     screen.append(header,grid);
   };
-  const renderKrok = () => {
+  let activeKrokDirection = null;
+  let activeKrokAttempt = null;
+  let activeKrokIndex = 0;
+  let activeKrokTimer = null;
+  let activeKrokAnswers = {};
+
+  const getKrokClient = () => window.medicalSupabase || null;
+  const invokeKrok = async (body) => {
+    const client=getKrokClient();
+    if(!client) throw new Error("Потрібно увійти через Telegram, щоб працювати з КРОК.");
+    const {data,error}=await client.functions.invoke("krok-engine",{body});
+    if(error) throw new Error(error.message||"Помилка сервера КРОК");
+    if(data&&data.error) throw new Error(data.error);
+    return data;
+  };
+  const renderKrok = async () => {
     const screen=$("screen-krok"); if(!screen)return;
     screen.innerHTML="";
     const header=make("section","ml-hero");
-    header.append(make("span","ml-eyebrow","ОКРЕМИЙ ЕКЗАМЕНАЦІЙНИЙ МОДУЛЬ"),make("h1","","Підготовка до КРОК"),make("p","","Чотири окремі банки запитань. Усі напрями доступні для перегляду кожному користувачу."));
+    header.append(make("span","ml-eyebrow","ОКРЕМИЙ ЕКЗАМЕНАЦІЙНИЙ МОДУЛЬ"),make("h1","","Підготовка до КРОК"),make("p","","Чотири незалежні банки запитань. Усі напрями відкриті для перегляду кожному користувачу."));
     const grid=make("div","ml-actions-grid ml-direction-grid");
-    const directions=[
-      ["Ⅰ","Крок 1","Підготовка майбутніх лікарів."],
-      ["Ⅱ","Крок 2","Підготовка майбутніх лікарів."],
-      ["М","Крок М","Медсестринство, фельдшерство та акушерство."],
-      ["В","Крок В","Бакалаврські напрями: фізична терапія, реабілітація, лабораторна діагностика та інші."]
-    ];
-    directions.forEach(([symbol,title,description])=>{
-      const card=make("article","ml-direction-card");
-      const top=make("div","ml-direction-top");top.append(make("span","ml-direction-symbol",symbol),make("span","ml-status","Окремий банк"));
-      card.append(top,make("strong","",title),make("p","",description),make("span","ml-note","Наповнення банку — наступний етап"));
+    const loading=make("div","ml-chart-empty","Завантажую напрями та доступні запитання…");
+    screen.append(header,loading,grid);
+    const client=getKrokClient();
+    if(!client){loading.textContent="Увійди через Telegram, щоб завантажити банки КРОК. Перегляд напрямів буде доступний після авторизації.";return;}
+    const {data:directions,error}=await client.from("krok_directions").select("id,title,subtitle,description,sort_order").eq("is_active",true).order("sort_order");
+    if(error){loading.textContent="Не вдалося завантажити напрями КРОК. Спробуй оновити сторінку.";return;}
+    loading.remove();
+    for(const direction of (directions||[])){
+      const {count}=await client.from("krok_questions").select("id",{count:"exact",head:true}).eq("direction_id",direction.id).eq("is_published",true);
+      const card=make("button","ml-direction-card");card.type="button";
+      const top=make("div","ml-direction-top");top.append(make("span","ml-direction-symbol",direction.id==="krok_m"?"М":direction.id==="krok_v"?"В":direction.id==="krok1"?"Ⅰ":"Ⅱ"),make("span","ml-status",String(count||0)+" запитань"));
+      card.append(top,make("strong","",direction.title),make("p","",direction.description||direction.subtitle||""),make("span","ml-note","Відкрити банк →"));
+      card.addEventListener("click",()=>openKrokDirection(direction));
       grid.append(card);
+    }
+    if(!directions||!directions.length)screen.append(make("div","ml-chart-empty","Напрями КРОК ще не налаштовані."));
+  };
+
+  const openKrokDirection = async (direction) => {
+    activeKrokDirection=direction;
+    let screen=$("screen-krok-direction");
+    if(!screen)screen=addScreen("screen-krok-direction","");
+    screen.innerHTML="";
+    show("screen-krok-direction");
+    const header=make("header","ml-page-header");
+    const title=make("div","");title.append(make("h1","",direction.title),make("p","",direction.description||direction.subtitle||"Окремий банк запитань"));
+    const back=make("button","ml-chip","← Усі напрями");back.type="button";back.addEventListener("click",()=>show("screen-krok"));
+    header.append(title,back);
+    const tabs=make("div","ml-krok-tabs");
+    const content=make("section","ml-panel");content.append(make("div","ml-chart-empty","Завантажую банк запитань…"));
+    screen.append(header,tabs,content);
+    const tabNames=[["all","Усі запитання"],["training","Тренування"],["exam","Імітація іспиту"],["attempts","Мої спроби"],["mistakes","Мої помилки"],["favorites","Обране"]];
+    let selectedTab="all";
+    const drawTab=(name)=>{
+      selectedTab=name;
+      tabs.innerHTML="";
+      tabNames.forEach(([id,label])=>{
+        const b=make("button","ml-krok-tab"+(selectedTab===id?" active":""));b.type="button";b.textContent=label;b.addEventListener("click",()=>drawTab(id));tabs.append(b);
+      });
+      loadTab();
+    };
+    const loadTab=async()=>{
+      content.innerHTML="";
+      const client=getKrokClient();
+      if(!client){content.append(make("div","ml-chart-empty","Увійди через Telegram для роботи з КРОК."));return;}
+      if(selectedTab==="all"||selectedTab==="training"||selectedTab==="exam"){
+        const {data:questions,error}=await client.from("krok_questions").select("id,topic,difficulty").eq("direction_id",direction.id).eq("is_published",true);
+        if(error){content.append(make("div","ml-chart-empty","Не вдалося завантажити банк запитань."));return;}
+        const list=questions||[];
+        const counts=new Map();list.forEach(q=>counts.set(q.topic||"Без теми",(counts.get(q.topic||"Без теми")||0)+1));
+        content.append(make("h2","ml-section-title",selectedTab==="all"?"Банк запитань":selectedTab==="training"?"Режим тренування":"Імітація іспиту"));
+        content.append(make("p","ml-note","Опубліковано запитань: "+list.length+". Правильні відповіді зберігаються окремо й не передаються в браузер до перевірки."));
+        if(selectedTab==="all"){
+          if(!list.length)content.append(make("div","ml-chart-empty","Банк поки порожній. Запитання з’являться після додавання та публікації викладачем або адміністратором."));
+          else [...counts.entries()].sort((a,b)=>a[0].localeCompare(b[0],"uk")).forEach(([topic,n])=>content.append(make("div","ml-subject-row",topic+" · "+n+" запитань")));
+          const controls=make("div","ml-actions-grid");
+          controls.append(makeAction("🧠","Почати тренування","Без обмеження часу",()=>drawTab("training")),makeAction("⏱","Імітація іспиту","З таймером і підсумковим результатом",()=>drawTab("exam")));
+          content.append(controls);
+        } else {
+          if(!list.length){content.append(make("div","ml-chart-empty","У цьому напрямі ще немає опублікованих запитань."));return;}
+          const row=make("div","ml-krok-start-controls");
+          const countLabel=make("label","ml-note","Кількість запитань");
+          const count=make("select","ml-krok-select");count.id="ml-krok-count";
+          [10,20,40,50,100,list.length].filter((v,i,a)=>v<=list.length&&a.indexOf(v)===i).sort((a,b)=>a-b).forEach(n=>{const opt=make("option","",String(n));opt.value=String(n);count.append(opt);});
+          if(!count.options.length){const opt=make("option","",""+list.length);opt.value=String(list.length);count.append(opt);}
+          row.append(countLabel,count);
+          let reviewSelect=null;
+          if(selectedTab==="training"){
+            const reviewLabel=make("label","ml-note","Показувати правильну відповідь");
+            reviewSelect=make("select","ml-krok-select");
+            [["after_each","Після кожного запитання"],["after_finish","Після завершення тренування"]].forEach(([v,l])=>{const o=make("option","",l);o.value=v;reviewSelect.append(o);});
+            row.append(reviewLabel,reviewSelect);
+          }
+          const startButton=make("button","ml-krok-primary",selectedTab==="training"?"Почати тренування":"Почати іспит");startButton.type="button";
+          startButton.addEventListener("click",()=>startKrokAttempt(direction.id,selectedTab,Number(count.value),reviewSelect?reviewSelect.value:"after_finish"));
+          content.append(row,startButton);
+          if(selectedTab==="exam")content.append(make("p","ml-note","За замовчуванням на іспит відводиться 180 хвилин. Результат і розбір відповідей з’являться після завершення."));
+        }
+        return;
+      }
+      if(selectedTab==="attempts"){
+        const {data:attempts,error}=await client.from("krok_attempts").select("id,mode,total_count,correct_count,score,elapsed_seconds,completed_at,status").eq("direction_id",direction.id).order("started_at",{ascending:false}).limit(30);
+        if(error){content.append(make("div","ml-chart-empty","Не вдалося завантажити історію спроб."));return;}
+        content.append(make("h2","ml-section-title","Мої спроби"));
+        if(!attempts||!attempts.length)content.append(make("div","ml-chart-empty","Тут з’являться твої завершені тренування та іспити."));
+        else attempts.forEach(a=>{const line=make("div","ml-subject-row");line.append(make("strong","",a.mode==="exam"?"Імітація іспиту":"Тренування"),make("span","",a.status==="in_progress"?"У процесі":String(a.score)+"% · "+a.correct_count+"/"+a.total_count));content.append(line);});
+        return;
+      }
+      const message=selectedTab==="mistakes"?"Після перших завершених спроб тут з’являться запитання, на які ти відповів неправильно.":"Тут зберігатимуться запитання КРОК, які ти додаси в обране.";
+      content.append(make("h2","ml-section-title",selectedTab==="mistakes"?"Мої помилки":"Обране"),make("div","ml-chart-empty",message));
+    };
+    drawTab("all");
+  };
+
+  const startKrokAttempt = async (directionId,mode,count,answerReview) => {
+    try {
+      const data=await invokeKrok({action:"start",direction_id:directionId,mode:mode==="exam"?"exam":"training",count,answer_review:answerReview});
+      activeKrokAttempt=data;activeKrokIndex=0;activeKrokAnswers={};
+      if(activeKrokTimer){clearInterval(activeKrokTimer);activeKrokTimer=null;}
+      renderKrokAttempt();
+      if(data.time_limit_seconds>0)startKrokTimer();
+    } catch(error){if(typeof showToast==="function")showToast(error.message);else alert(error.message);}
+  };
+
+  const startKrokTimer = () => {
+    if(activeKrokTimer)clearInterval(activeKrokTimer);
+    const attempt=activeKrokAttempt;
+    const expires=Date.parse(attempt.started_at)+attempt.time_limit_seconds*1000;
+    const tick=()=>{
+      const remaining=Math.max(0,Math.ceil((expires-Date.now())/1000));
+      const timer=$("ml-krok-timer");
+      if(timer)timer.textContent=String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");
+      if(remaining<=0){clearInterval(activeKrokTimer);activeKrokTimer=null;finishKrokAttempt();}
+    };
+    tick();activeKrokTimer=setInterval(tick,1000);
+  };
+
+  const renderKrokAttempt = () => {
+    let screen=$("screen-krok-attempt");
+    if(!screen)screen=addScreen("screen-krok-attempt","");
+    screen.innerHTML="";
+    show("screen-krok-attempt");
+    const attempt=activeKrokAttempt,question=attempt.questions[activeKrokIndex];
+    const top=make("div","ml-page-header");
+    const heading=make("div","");heading.append(make("h1","",attempt.direction),make("p","",attempt.mode==="exam"?"Імітація іспиту":"Тренування"));
+    const timer=make("span","ml-chip");timer.id="ml-krok-timer";if(attempt.time_limit_seconds>0)timer.textContent="180:00";else timer.textContent="Без таймера";
+    top.append(heading,timer);
+    const progress=make("div","ml-krok-progress");const fill=make("span","");fill.style.width=((activeKrokIndex+1)/attempt.total_count*100)+"%";progress.append(fill);
+    const panel=make("section","ml-panel");
+    panel.append(make("div","ml-krok-question-meta","Запитання "+(activeKrokIndex+1)+" із "+attempt.total_count+(question.topic?" · "+question.topic:"")));
+    const prompt=make("h2","ml-krok-question",question.prompt);panel.append(prompt);
+    if(question.image_url){const img=document.createElement("img");img.src=question.image_url;img.alt="Зображення до запитання";img.className="ml-krok-image";panel.append(img);}
+    const options=make("div","ml-krok-options");
+    (question.options||[]).forEach((option,index)=>{
+      const b=make("button","ml-krok-option");b.type="button";b.textContent=String.fromCharCode(65+index)+". "+option;
+      if(activeKrokAnswers[question.id]===index)b.classList.add("selected");
+      if(activeKrokAnswers[question.id]&&activeKrokAnswers[question.id].feedback){
+        const fb=activeKrokAnswers[question.id].feedback;
+        if(index===fb.correct_index)b.classList.add("correct");
+        else if(index===activeKrokAnswers[question.id].selected_index&&!fb.is_correct)b.classList.add("incorrect");
+      }
+      b.addEventListener("click",()=>selectKrokAnswer(question,index));
+      options.append(b);
     });
-    const note=make("p","ml-note","Банки КРОК ще не підключені до бази. Не показуємо вигадані тести або результати: спочатку створимо структуру, імпорт і перевірку запитань.");
-    screen.append(header,grid,note);
+    panel.append(options);
+    const saved=activeKrokAnswers[question.id];
+    if(saved&&saved.feedback){
+      const feedback=make("div","ml-krok-feedback "+(saved.feedback.is_correct?"good":"bad"));
+      feedback.append(make("strong","",saved.feedback.is_correct?"Правильно!":"Не зовсім правильно"));
+      if(saved.feedback.explanation)feedback.append(make("p","",saved.feedback.explanation));
+      panel.append(feedback);
+    }
+    const controls=make("div","ml-krok-controls");
+    const prev=make("button","ml-chip","← Назад");prev.type="button";prev.disabled=activeKrokIndex===0;prev.addEventListener("click",()=>{activeKrokIndex--;renderKrokAttempt();});
+    const next=make("button","ml-krok-primary",activeKrokIndex===attempt.total_count-1?"Завершити":"Далі →");next.type="button";
+    next.addEventListener("click",()=>{if(activeKrokIndex===attempt.total_count-1)finishKrokAttempt();else{activeKrokIndex++;renderKrokAttempt();}});
+    controls.append(prev,next);
+    panel.append(controls);
+    screen.append(top,progress,panel);
+  };
+
+  const selectKrokAnswer = async (question,index) => {
+    const attempt=activeKrokAttempt;
+    try{
+      const data=await invokeKrok({action:"answer",attempt_id:attempt.attempt_id,question_id:question.id,selected_index:index});
+      activeKrokAnswers[question.id]={selected_index:index,feedback:data.feedback||null};
+      renderKrokAttempt();
+    }catch(error){if(typeof showToast==="function")showToast(error.message);else alert(error.message);}
+  };
+
+  const finishKrokAttempt = async () => {
+    if(!activeKrokAttempt)return;
+    try{
+      if(activeKrokTimer){clearInterval(activeKrokTimer);activeKrokTimer=null;}
+      const data=await invokeKrok({action:"finish",attempt_id:activeKrokAttempt.attempt_id});
+      renderKrokResult(data.result);
+    }catch(error){if(typeof showToast==="function")showToast(error.message);else alert(error.message);}
+  };
+
+  const renderKrokResult = (result) => {
+    let screen=$("screen-krok-result");
+    if(!screen)screen=addScreen("screen-krok-result","");
+    screen.innerHTML="";show("screen-krok-result");
+    const hero=make("section","ml-hero");
+    hero.append(make("span","ml-eyebrow","РЕЗУЛЬТАТ КРОК"),make("h1","",result.score+"%"),make("p","",result.correct_count+" правильних із "+result.total_count+" · "+(result.status==="expired"?"Час вийшов": "Спробу завершено")));
+    const actions=make("div","ml-actions-grid");
+    actions.append(makeAction("↻","Ще одна спроба","Повернутися до цього напряму",()=>openKrokDirection(activeKrokDirection)),makeAction("⌂","Усі напрями","Вибрати інший КРОК",()=>show("screen-krok")));
+    const review=make("section","ml-panel");review.append(make("h2","ml-section-title","Розбір відповідей"));
+    (result.review||[]).forEach((item,index)=>{
+      const row=make("div","ml-krok-review "+(item.is_correct?"good":"bad"));
+      row.append(make("strong","",(index+1)+". "+(item.is_correct?"Правильно":"Помилка")),make("p","",item.prompt));
+      row.append(make("p","ml-note","Твоя відповідь: "+(item.selected_index===null?"Не відповів":String.fromCharCode(65+item.selected_index))+" · Правильна: "+String.fromCharCode(65+item.correct_index)));
+      if(item.explanation)row.append(make("p","ml-note",item.explanation));
+      review.append(row);
+    });
+    screen.append(hero,actions,review);
+    activeKrokAttempt=null;activeKrokAnswers={};
   };
   const renderStatistics = () => {
     const screen=$("screen-statistics"); if(!screen)return;
