@@ -313,7 +313,7 @@
     const listPanel=make("section","ml-panel");listPanel.append(make("h2","ml-section-title","Запитання в банку"));
     const refreshList=async()=>{
       listPanel.innerHTML="";listPanel.append(make("h2","ml-section-title","Запитання в банку"));
-      const {data:questions,error}=await client.from("krok_questions").select("id,direction_id,prompt,topic,is_published,created_at,created_by").eq("direction_id",directionSelect.value).order("created_at",{ascending:false}).limit(100);
+      const {data:questions,error}=await client.from("krok_questions").select("id,direction_id,prompt,topic,is_published,created_at").eq("direction_id",directionSelect.value).order("created_at",{ascending:false}).limit(100);
       if(error){listPanel.append(make("div","ml-chart-empty","Не вдалося завантажити список запитань."));return;}
       if(!questions||!questions.length){listPanel.append(make("div","ml-chart-empty","У цьому банку ще немає запитань."));return;}
       questions.forEach(q=>{
