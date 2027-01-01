@@ -886,6 +886,8 @@
     addScreen("screen-krok","");
     addScreen("screen-statistics","");
     setupNavigation();setupThemes();
+    const originalTeacherOpen=window.medicalOpenTeacherScreen;
+    if(typeof originalTeacherOpen==="function")window.medicalOpenTeacherScreen=function(){originalTeacherOpen();setTimeout(enhanceTeacherWorkspace,180);};
     document.addEventListener("click",event=>{
       if(event.target.closest("#btn-open-admin-panel"))setTimeout(renderAdminDashboard,80);
       if(event.target.closest("#btn-admin-krok"))renderKrokManager();
