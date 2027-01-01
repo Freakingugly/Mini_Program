@@ -826,6 +826,59 @@
     }
     sync();
   };
+
+  const enhanceTeacherWorkspace = () => {
+    const screen=$("screen-teacher"), dashboard=$("teacher-dashboard"), host=dashboard?.querySelector(".teacher-screen")||dashboard;
+    if(!screen||!dashboard||!host||host.querySelector(".ml-teacher-workspace"))return;
+    const sections={
+      import:$("teacher-import-word")?.closest(".teacher-section"),
+      create:$("teacher-test-title")?.closest(".teacher-section"),
+      bank:$("teacher-bank-section"),
+      tests:$("teacher-tests-section"),
+      results:$("teacher-results-page")
+    };
+    const workspace=make("div","ml-teacher-workspace");
+    workspace.innerHTML=`
+      <section class="ml-teacher-hero">
+        <div><span class="ml-teacher-eyebrow">TEACHER WORKSPACE</span><h1>Кабінет викладача</h1><p>Керуйте навчальними матеріалами, тестами та результатами студентів в одному місці.</p></div>
+        <div class="ml-teacher-hero-icon" aria-hidden="true">🎓</div>
+      </section>
+      <section class="ml-teacher-overview">
+        <div><span>Робочий простір</span><strong>Ваші навчальні інструменти</strong><small>Оберіть потрібний розділ нижче</small></div>
+      </section>
+      <div class="ml-teacher-grid">
+        <button type="button" data-teacher-view="tests"><span class="ml-teacher-tile-icon">▤</span><strong>Мої тести</strong><small>Перегляд, публікація та редагування</small><b>Відкрити →</b></button>
+        <button type="button" data-teacher-view="create"><span class="ml-teacher-tile-icon">＋</span><strong>Створити тест</strong><small>Новий тест і власні запитання</small><b>Створити →</b></button>
+        <button type="button" data-teacher-view="bank"><span class="ml-teacher-tile-icon">▦</span><strong>Банк запитань</strong><small>Зберігайте та впорядковуйте питання</small><b>Відкрити →</b></button>
+        <button type="button" data-teacher-view="import"><span class="ml-teacher-tile-icon">⇧</span><strong>Імпорт запитань</strong><small>Завантаження з Word та Excel</small><b>Імпортувати →</b></button>
+        <button type="button" data-teacher-view="krok"><span class="ml-teacher-tile-icon">✚</span><strong>Банк КРОК</strong><small>Керування екзаменаційними питаннями</small><b>Перейти →</b></button>
+        <button type="button" data-teacher-view="stats"><span class="ml-teacher-tile-icon">▥</span><strong>Статистика</strong><small>Успішність і динаміка результатів</small><b>Переглянути →</b></button>
+        <button type="button" data-teacher-view="library"><span class="ml-teacher-tile-icon">▤</span><strong>Бібліотека</strong><small>Навчальні матеріали та документи</small><b>Відкрити →</b></button>
+      </div>
+      <div class="ml-teacher-section-heading"><span>Розділ кабінету</span><button type="button" data-teacher-home>← До огляду</button></div>
+      <div class="ml-teacher-active-title">Оберіть розділ</div>`;
+    host.prepend(workspace);
+    const title=workspace.querySelector(".ml-teacher-active-title");
+    const heading=workspace.querySelector(".ml-teacher-section-heading");
+    const home=()=>{Object.values(sections).forEach(el=>{if(el)el.hidden=true;});workspace.querySelector(".ml-teacher-grid").hidden=false;heading.hidden=true;title.textContent="";};
+    const open=(key)=>{
+      if(key==="krok"){show("screen-krok");return;}
+      if(key==="stats"){show("screen-statistics");return;}
+      if(key==="library"){show("screen-learning");return;}
+      Object.values(sections).forEach(el=>{if(el)el.hidden=true;});
+      const el=sections[key];if(!el)return;
+      el.hidden=false;workspace.querySelector(".ml-teacher-grid").hidden=true;heading.hidden=false;
+      const labels={tests:"Мої тести",create:"Створення тесту",bank:"Банк запитань",import:"Імпорт запитань",results:"Результати студентів"};
+      title.textContent=labels[key]||"Розділ";
+      if(key==="tests"&&typeof window.loadTests==="function"){}
+      el.scrollIntoView({behavior:"smooth",block:"start"});
+    };
+    workspace.addEventListener("click",event=>{
+      const btn=event.target.closest("[data-teacher-view],[data-teacher-home]");if(!btn)return;
+      if(btn.hasAttribute("data-teacher-home"))home();else open(btn.dataset.teacherView);
+    });
+    home();
+  };
   const init = () => {
     const shell=document.querySelector(".app-shell")||document.body;
     addScreen("screen-dashboard","");
@@ -837,7 +890,7 @@
       if(event.target.closest("#btn-open-admin-panel"))setTimeout(renderAdminDashboard,80);
       if(event.target.closest("#btn-admin-krok"))renderKrokManager();
       if(event.target.closest("#btn-admin-stats"))show("screen-statistics");
-      if(event.target.closest("#btn-admin-teachers")&&typeof window.medicalOpenTeacherScreen==="function")window.medicalOpenTeacherScreen();
+      if(event.target.closest("#btn-admin-teachers")&&typeof window.medicalOpenTeacherScreen==="function"){window.medicalOpenTeacherScreen();setTimeout(enhanceTeacherWorkspace,120);}
     });
     renderDashboard();renderLearning();renderKrok();renderStatistics();
     const current=document.body.dataset.currentScreen;
