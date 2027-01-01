@@ -178,7 +178,7 @@
       const button=event.target.closest("button[data-ml-target]");if(!button)return;
       event.preventDefault();event.stopImmediatePropagation();
       const target=button.dataset.mlTarget;
-      if(target==="screen-profile"){if(typeof openProfile==="function")openProfile();else show(target);}
+      if(target==="screen-profile"){document.querySelectorAll(".home-nav-item").forEach(b=>b.classList.toggle("active",b.dataset.mlTarget===target));if(typeof openProfile==="function")openProfile();else show(target);}
       else show(target);
     },true);
   };
@@ -219,7 +219,7 @@
     renderDashboard();renderLearning();renderKrok();renderStatistics();
     const current=document.body.dataset.currentScreen;
     const hasSharedTest=new URLSearchParams(location.search).has("test")||new URLSearchParams(location.search).has("share");
-    if(current==="screen-home"&&!hasSharedTest&&localStorage.getItem("medical_registration_complete_v1")==="1")show("screen-dashboard");
+    try { if(current==="screen-home"&&!hasSharedTest&&localStorage.getItem("medical_registration_completed_v1")==="1")show("screen-dashboard"); } catch (_) {}
     window.addEventListener("medical-auth-ready",()=>{renderDashboard();renderStatistics();});
     window.addEventListener("medical-auth-state-updated",()=>{renderDashboard();renderStatistics();});
     const originalToast=window.showToast;
