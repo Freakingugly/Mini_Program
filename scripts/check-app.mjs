@@ -28,6 +28,7 @@ else {
   if (!failures.length) pass("JavaScript syntax is valid (" + inlineScripts.length + " inline scripts).");
 }
 
+// KROK redesign regression coverage.
 // Validate the separately maintained redesign assets as part of the application smoke check.
 const redesignScript = path.join(root, "redesign.js");
 if (!fs.existsSync(redesignScript) || !html.includes('src="./redesign.js')) {
