@@ -3740,7 +3740,7 @@
 
 
     /* ==================== ТЕСТ ЗА КОДОМ ВИКЛАДАЧА ==================== */
-    const customTestFlow = { token:"", submissionId:"", test:null, answers:[], startedAt:0, timer:null };
+    const customTestFlow = { token:"", submissionId:"", sessionId:"", test:null, answers:[], startedAt:0, timer:null, participantName:"", participantGroup:"" };
     function openCustomTestOverlay(){document.getElementById("custom-test-overlay").classList.add("open");document.body.style.overflow="hidden";}
     function closeCustomTestOverlay(){if(customTestFlow.timer)clearInterval(customTestFlow.timer);customTestFlow.timer=null;document.getElementById("custom-test-overlay").classList.remove("open");document.body.style.overflow="";}
     function customTestError(message){document.getElementById("custom-test-error").textContent=message||"";}
@@ -3752,7 +3752,7 @@
         const {data,error}=await supabaseClient.rpc("get_published_test",{p_share_token:token});
         if(error)throw error;
         if(!data||!Array.isArray(data.questions)||!data.questions.length)throw new Error("Тест не знайдено, він не опублікований або доступ заборонений.");
-        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);window.medicalCurrentCustomTestId=data.id||null;
+        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.sessionId="";customTestFlow.startedAt=0;customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);window.medicalCurrentCustomTestId=data.id||null;
         document.getElementById("custom-test-title").textContent=data.title||"Тест викладача";
         document.getElementById("custom-test-description").textContent=data.description||"Вкажи ім’я перед початком. Результат буде передано викладачу.";
         const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
@@ -3767,13 +3767,35 @@
       }catch(error){showToast(error?.message||"Не вдалося відкрити тест");}
       finally{button.disabled=false;button.textContent="Перейти";}
     }
-    function startCustomTest(){
+    async function startCustomTest(){
+      const button=document.getElementById("custom-test-start");
+      if(button.disabled)return;
       const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
       const name=document.getElementById("custom-test-name").value.trim(),group=document.getElementById("custom-test-group").value.trim();
       if(!signedIn&&!name){customTestError("Вкажи ім’я, щоб викладач міг ідентифікувати результат.");return;}
       if(name.length>120||group.length>120){customTestError("Ім’я та група мають містити не більше 120 символів.");return;}
-      customTestFlow.participantName=name;customTestFlow.participantGroup=group;customTestFlow.answers=Array(customTestFlow.test.questions.length).fill(null);customTestFlow.startedAt=Date.now();
-      document.getElementById("custom-test-participant").hidden=true;document.getElementById("custom-test-questions").hidden=false;renderCustomTestQuestions();
+      if(!supabaseClient||!customTestFlow.token){customTestError("Не вдалося підключитися до тесту. Відкрий його ще раз.");return;}
+      button.disabled=true;button.textContent="Починаємо тест…";customTestError("");
+      try{
+        const {data,error}=await supabaseClient.functions.invoke("start-test-attempt",{body:{
+          share_token:customTestFlow.token,
+          guest_name:signedIn?"":name,
+          guest_group:signedIn?"":group
+        }});
+        if(error)throw error;
+        if(!data?.session?.id||!data?.session?.started_at)throw new Error("Сервер не створив сесію тесту");
+        customTestFlow.participantName=name;customTestFlow.participantGroup=group;
+        customTestFlow.sessionId=data.session.id;customTestFlow.startedAt=Date.parse(data.session.started_at);
+        if(!Number.isFinite(customTestFlow.startedAt))throw new Error("Сервер повернув некоректний час початку");
+        customTestFlow.answers=Array(customTestFlow.test.questions.length).fill(null);
+        document.getElementById("custom-test-participant").hidden=true;
+        document.getElementById("custom-test-questions").hidden=false;
+        renderCustomTestQuestions();
+      }catch(error){
+        customTestError(error?.message||"Не вдалося розпочати тест. Спробуй ще раз.");
+      }finally{
+        button.disabled=false;button.textContent="Почати тест";
+      }
     }
     function renderCustomTestQuestions(){
       const wrap=document.getElementById("custom-test-questions");wrap.innerHTML="";
@@ -3795,10 +3817,9 @@
     async function submitCustomTest(){
       const button=document.querySelector("#custom-test-questions button");button.disabled=true;button.textContent="Надсилаємо результат…";
       if(customTestFlow.timer)clearInterval(customTestFlow.timer);
-      const elapsed=Math.max(0,Math.floor((Date.now()-customTestFlow.startedAt)/1000)),auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
       try{
-        const payload={share_token:customTestFlow.token,submission_id:customTestFlow.submissionId,answers:customTestFlow.answers.map((selected_index,question_index)=>({question_index,selected_index})),elapsed_seconds:elapsed};
-        if(!signedIn){payload.guest_name=customTestFlow.participantName;payload.guest_group=customTestFlow.participantGroup;}
+        if(!customTestFlow.sessionId)throw new Error("Сесію тесту втрачено. Відкрий тест і почни його знову.");
+        const payload={share_token:customTestFlow.token,submission_id:customTestFlow.submissionId,attempt_session_id:customTestFlow.sessionId,answers:customTestFlow.answers.map((selected_index,question_index)=>({question_index,selected_index}))};
         const {data,error}=await supabaseClient.functions.invoke("submit-test-attempt",{body:payload});if(error)throw error;if(!data?.attempt)throw new Error("Сервер не повернув результат");
         const attempt=data.attempt,result=document.getElementById("custom-test-result");document.getElementById("custom-test-questions").hidden=true;result.hidden=false;result.innerHTML="";
         const title=document.createElement("h2");title.textContent="Тест завершено!";
