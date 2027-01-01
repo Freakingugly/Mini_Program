@@ -759,56 +759,72 @@
   const setupNavigation = () => {
     const nav=document.querySelector(".home-bottom-nav"); if(!nav)return;
     document.body.classList.add("ml-redesign-active");
-    const existing=[
+    const items=[
       ["btn-nav-home","Головна","⌂","screen-dashboard"],
       ["btn-nav-learning","Навчання","▤","screen-learning"],
       ["btn-nav-krok","КРОК","✚","screen-krok"],
       ["btn-nav-stats","Статистика","▥","screen-statistics"],
       ["btn-nav-profile","Профіль","◉","screen-profile"]
     ];
-    const favorites=$("btn-nav-favorites");if(favorites)favorites.hidden=true;
-    const teacher=$("btn-nav-teacher");if(teacher)teacher.hidden=true;
-    existing.forEach(([id,label,icon,target])=>{
-      let button=$(id);
-      if(!button){button=make("button","home-nav-item");button.id=id;button.type="button";nav.append(button);}
+    // Build one canonical navigation; legacy buttons must not remain visible beside it.
+    nav.replaceChildren();
+    items.forEach(([id,label,icon,target])=>{
+      const button=make("button","home-nav-item");button.id=id;button.type="button";
       button.innerHTML=`<span aria-hidden="true">${icon}</span><small>${label}</small>`;
       button.dataset.mlTarget=target;button.setAttribute("aria-label",label);
+      button.addEventListener("click",event=>{
+        event.preventDefault();event.stopPropagation();
+        if(target==="screen-profile"&&typeof openProfile==="function")openProfile();
+        else show(target);
+      });
+      nav.append(button);
     });
-    nav.addEventListener("click",event=>{
-      const button=event.target.closest("button[data-ml-target]");if(!button)return;
-      event.preventDefault();event.stopImmediatePropagation();
-      const target=button.dataset.mlTarget;
-      if(target==="screen-profile"){document.querySelectorAll(".home-nav-item").forEach(b=>b.classList.toggle("active",b.dataset.mlTarget===target));if(typeof openProfile==="function")openProfile();else show(target);}
-      else show(target);
-    },true);
   };
   const setupThemes = () => {
-    try { if(Array.isArray(APP_THEMES)){if(!APP_THEMES.includes("dark"))APP_THEMES.push("dark");if(!APP_THEMES.includes("auto"))APP_THEMES.push("auto");} } catch(_){}
-    const grid=$("theme-grid");if(grid){
+    const themes=[
+      ["luxury","Premium Medical — золото","✦","theme-luxury"],
+      ["light","Світла — стандартна","☀","theme-light"],
+      ["dark","Темна","☾","theme-dark"],
+      ["auto","Як на пристрої","◐","theme-auto"],
+      ["angel","Ангельська","✧","theme-angel"],
+      ["moon","Червоний місяць","☽","theme-moon"],
+      ["king","Темний король","♛","theme-king"],
+      ["fire","Вогняна душа","🔥","theme-fire"],
+      ["pair","Червона пара","♥","theme-pair"]
+    ];
+    const grid=$("theme-grid");
+    if(grid){
       grid.innerHTML="";
-      [["light","Світла","☀"],["dark","Темна","☾"],["auto","Як на пристрої","◐"]].forEach(([value,label,icon])=>{
-        const button=make("button","theme-choice");button.type="button";button.dataset.themeChoice=value;const currentTheme=(()=>{try{return localStorage.getItem("medical_tests_app_theme_v2")||"light";}catch(_){return"light";}})();
-        button.setAttribute("aria-pressed",String(value===currentTheme));
-        button.append(make("span","",icon),make("strong","",label));grid.append(button);
+      themes.forEach(([value,label,icon,themeClass])=>{
+        const button=make("button","theme-choice "+themeClass);button.type="button";button.dataset.themeChoice=value;
+        const swatch=make("span","theme-swatch");
+        const copy=make("span","theme-choice-copy",label+" ");
+        copy.append(make("span","theme-choice-check","✓"));
+        button.append(swatch,copy);grid.append(button);
       });
     }
+    const sync=()=>{
+      const current=document.documentElement.dataset.appTheme||"light";
+      grid?.querySelectorAll("[data-theme-choice]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.themeChoice===current)));
+    };
     const applySystem=()=>{
-      const mode=document.documentElement.dataset.appTheme;
-      if(mode==="auto"){
+      if(document.documentElement.dataset.appTheme==="auto"){
         const dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.dataset.systemTheme=dark?"dark":"light";
       }
+      sync();
     };
-    if(window.matchMedia){
-      const media=window.matchMedia("(prefers-color-scheme: dark)");
-      if(media.addEventListener)media.addEventListener("change",applySystem);else if(media.addListener)media.addListener(applySystem);
-    }
     const oldApply=window.applyAppTheme;
     if(typeof oldApply==="function"){
       window.applyAppTheme=function(theme,notify=false){oldApply(theme,notify);applySystem();};
       const current=(()=>{try{return localStorage.getItem("medical_tests_app_theme_v2")||"light";}catch(_){return"light";}})();
       window.applyAppTheme(current);
     }
+    if(window.matchMedia){
+      const media=window.matchMedia("(prefers-color-scheme: dark)");
+      if(media.addEventListener)media.addEventListener("change",applySystem);else if(media.addListener)media.addListener(applySystem);
+    }
+    sync();
   };
   const init = () => {
     const shell=document.querySelector(".app-shell")||document.body;
