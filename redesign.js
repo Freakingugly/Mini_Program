@@ -176,9 +176,9 @@
     const difficulty=make("select","ml-krok-select");
     [["easy","Легке"],["medium","Середнє"],["hard","Складне"]].forEach(([v,l])=>{const o=make("option","",l);o.value=v;difficulty.append(o);});
     const optionInputs=[];
-    for(let i=0;i<4;i++){const input=make("input","ml-krok-input");input.placeholder="Варіант "+String.fromCharCode(65+i);optionInputs.push(input);}
+    for(let i=0;i<5;i++){const input=make("input","ml-krok-input");input.placeholder="Варіант "+String.fromCharCode(65+i);optionInputs.push(input);}
     const correct=make("select","ml-krok-select");
-    ["A","B","C","D"].forEach((v,i)=>{const o=make("option","", "Правильна відповідь: "+v);o.value=String(i);correct.append(o);});
+    ["A","B","C","D","E"].forEach((v,i)=>{const o=make("option","", "Правильна відповідь: "+v);o.value=String(i);correct.append(o);});
     const explanation=make("textarea","ml-krok-input");explanation.placeholder="Пояснення до правильної відповіді";explanation.rows=3;
     const imageUrl=make("input","ml-krok-input");imageUrl.placeholder="Посилання на зображення (необов’язково)";
     const publishLabel=make("label","ml-krok-publish");const publish=make("input","");publish.type="checkbox";publishLabel.append(publish,make("span","","Опублікувати одразу після збереження"));
@@ -200,14 +200,13 @@
       if(!test())throw new Error("Модуль обробки файлу не завантажився.");
     };
     const parseTextQuestions=(raw)=>{
-      if(typeof window.parseTeacherWordText==="function")return window.parseTeacherWordText(raw);
       const lines=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean),out=[];
       let current=null;
       const flush=()=>{if(current){if(current.prompt&&current.options.length>=2)out.push(current);current=null;}};
       for(const line of lines){
-        const ans=line.match(/^(?:правильн(?:а|ий)\s+відповідь|відповідь|answer|ключ)\s*[:：-]\s*([А-ГA-D1-8])/i);
-        if(ans&&current){const v=ans[1].toUpperCase();current.correct_index=/^[1-8]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7}[v]??-1);continue;}
-        const opt=line.match(/^(?:([А-ГA-H])|([1-8]))[).:\-]\s*(.+)$/i);
+        const ans=line.match(/^(?:правильн(?:а|ий)\s+відповідь|відповідь|answer|ключ)\s*[:：-]\s*([А-ДA-E1-8])/i);
+        if(ans&&current){const v=ans[1].toUpperCase();current.correct_index=/^[1-8]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7}[v]??-1);continue;}
+        const opt=line.match(/^(?:([А-ДA-H])|([1-8]))[).:\-]\s*(.+)$/i);
         if(opt&&current){current.options.push(opt[3].trim());continue;}
         const numbered=line.match(/^(?:питання\s*)?\d+[).:\-]\s*(.+)$/i);
         if(numbered){flush();current={prompt:numbered[1],options:[],correct_index:-1};continue;}
@@ -218,17 +217,16 @@
       flush();return out;
     };
     const parseExcelQuestions=(rows)=>{
-      if(typeof window.parseTeacherExcelRows==="function")return window.parseTeacherExcelRows(rows);
       if(!rows.length)return [];
       const norm=x=>String(x||"").toLowerCase().replace(/[\s_]+/g," ").trim();
       const headers=rows[0].map(norm),find=names=>headers.findIndex(h=>names.some(n=>h===n||h.includes(n)));
       const qi=find(["питання","запитання","question","текст питання"]);
-      const oi=[1,2,3,4].map(n=>find(["варіант "+n,"відповідь "+n,"option "+n,"answer "+String.fromCharCode(64+n)]));
+      const oi=[1,2,3,4,5].map(n=>find(["варіант "+n,"відповідь "+n,"option "+n,"answer "+String.fromCharCode(64+n),"варіант "+String.fromCharCode(1039+n).toLowerCase()]));
       const ci=find(["правильна відповідь","правильний варіант","correct answer","correct option","ключ"]);
-      if(qi<0||oi.some(x=>x<0)||ci<0)throw new Error("У таблиці потрібні стовпці: Питання, Варіант 1–4, Правильна відповідь.");
+      if(qi<0||oi.some(x=>x<0)||ci<0)throw new Error("У таблиці потрібні стовпці: Питання, Варіант 1–5, Правильна відповідь.");
       return rows.slice(1).filter(r=>r[qi]).map(r=>{
         const options=oi.map(i=>String(r[i]||"").trim()),v=String(r[ci]||"").trim().toUpperCase();
-        const idx=/^[1-4]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,A:0,B:1,C:2,D:3}[v]??options.findIndex(x=>norm(x)===norm(v)));
+        const idx=/^[1-4]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4}[v]??options.findIndex(x=>norm(x)===norm(v)));
         return {prompt:r[qi],options,correct_index:idx};
       });
     };
