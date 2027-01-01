@@ -577,7 +577,7 @@
     screen.append(hero,actions,review);
     activeKrokAttempt=null;activeKrokAnswers={};
   };
-  const renderStatistics = () => {
+  const renderStatistics = async () => {
     const screen=$("screen-statistics"); if(!screen)return;
     const items=history(), bySubject=new Map();
     items.forEach(item=>{
@@ -597,7 +597,32 @@
     else [...bySubject.entries()].sort((a,b)=>(b[1].sum/b[1].count)-(a[1].sum/a[1].count)).forEach(([name,row])=>{
       const line=make("div","ml-subject-row");line.append(make("strong","",name),make("span","",Math.round(row.sum/row.count)+"% · "+row.count+" тест(ів)"));subjectPanel.append(line);
     });
-    const krokPanel=make("section","ml-panel");krokPanel.append(make("h2","ml-section-title","Статистика КРОК"),make("p","ml-note","Буде окремою від звичайного навчання: спроби, відсоток правильних відповідей, складні теми та динаміка для кожного з чотирьох напрямів."));
+    const krokPanel=make("section","ml-panel");krokPanel.append(make("h2","ml-section-title","Статистика КРОК"));
+    const client=getKrokClient();
+    let krokAttempts=[];
+    if(client){
+      const {data,error}=await client.from("krok_attempts").select("id,direction_id,mode,score,correct_count,total_count,completed_at,status").in("status",["completed","expired"]).order("completed_at",{ascending:false}).limit(200);
+      if(!error)krokAttempts=data||[];
+    }
+    const krokAvg=krokAttempts.length?Math.round(krokAttempts.reduce((s,x)=>s+Number(x.score||0),0)/krokAttempts.length):0;
+    const krokMetrics=make("div","ml-metrics");
+    krokMetrics.append(makeMetric(krokAttempts.length,"Спроб КРОК"),makeMetric(krokAttempts.length?krokAvg+"%":"—","Середній результат"),makeMetric(krokAttempts.length?Math.max(...krokAttempts.map(x=>Number(x.score)||0))+"%":"—","Найкращий результат"));
+    krokPanel.append(krokMetrics);
+    if(krokAttempts.length){
+      krokPanel.append(make("h3","ml-section-title","Динаміка результатів КРОК"),buildChart(krokAttempts,false));
+      const labels={krok1:"КРОК 1",krok2:"КРОК 2",krok_m:"КРОК М",krok_v:"КРОК В"};
+      const directionStats=make("div","");
+      Object.entries(labels).forEach(([id,label])=>{
+        const rows=krokAttempts.filter(x=>x.direction_id===id);
+        const line=make("div","ml-subject-row");
+        const mean=rows.length?Math.round(rows.reduce((s,x)=>s+Number(x.score||0),0)/rows.length):0;
+        line.append(make("strong","",label),make("span","",rows.length?rows.length+" спроб · "+mean+"% середній":"Ще немає спроб"));
+        directionStats.append(line);
+      });
+      krokPanel.append(make("h3","ml-section-title","За напрямами"),directionStats);
+    }else{
+      krokPanel.append(make("div","ml-chart-empty","Після першого завершеного тренування або іспиту тут з’являться окремі графіки КРОК та результати за кожним напрямом."));
+    }
     screen.append(header,metrics,graph,subjectPanel,krokPanel);
   };
   const setupNavigation = () => {
