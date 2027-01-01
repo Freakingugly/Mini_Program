@@ -182,6 +182,7 @@
     const difficulty=make("select","ml-krok-select");
     [["easy","Легке"],["medium","Середнє"],["hard","Складне"]].forEach(([v,l])=>{const o=make("option","",l);o.value=v;difficulty.append(o);});
     const optionInputs=[];
+    let editingQuestionId=null;
     for(let i=0;i<5;i++){const input=make("input","ml-krok-input");input.placeholder="Варіант "+String.fromCharCode(65+i);optionInputs.push(input);}
     const correct=make("select","ml-krok-select");
     ["A","B","C","D","E"].forEach((v,i)=>{const o=make("option","", "Правильна відповідь: "+v);o.value=String(i);correct.append(o);});
@@ -326,11 +327,26 @@
         const row=make("div","ml-krok-review");
         row.append(make("strong","",q.is_published?"Опубліковано":"Чернетка"),make("p","",q.prompt),make("span","ml-note",q.topic||"Без теми"));
         const actions=make("div","ml-krok-controls");
+        const edit=make("button","ml-chip","Редагувати");edit.type="button";
+        edit.addEventListener("click",async()=>{
+          try{
+            const data=await invokeKrok({action:"get_question_for_edit",question_id:q.id});
+            const item=data.question;
+            if((item.options||[]).length>5){if(typeof showToast==="function")showToast("Для редагування потрібен формат до п’яти варіантів.");return;}
+            editingQuestionId=item.id;
+            directionSelect.value=item.direction_id;prompt.value=item.prompt;topic.value=item.topic||"";
+            difficulty.value=item.difficulty||"medium";optionInputs.forEach((input,index)=>input.value=item.options[index]||"");
+            correct.value=String(data.correct_index||0);explanation.value=item.explanation||"";
+            imageUrl.value=item.image_url||"";publish.checked=!!item.is_published;
+            form.querySelector("h2").textContent="Редагувати запитання";
+            save.textContent="Зберегти зміни";form.scrollIntoView({behavior:"smooth",block:"start"});
+          }catch(error){if(typeof showToast==="function")showToast(error.message);}
+        });
         const toggle=make("button","ml-chip",q.is_published?"Зняти з публікації":"Опублікувати");toggle.type="button";
         toggle.addEventListener("click",async()=>{const {error}=await client.from("krok_questions").update({is_published:!q.is_published,updated_at:new Date().toISOString()}).eq("id",q.id);if(error){if(typeof showToast==="function")showToast("Не вдалося змінити публікацію.");}else refreshList();});
         const remove=make("button","ml-chip","Видалити");remove.type="button";
         remove.addEventListener("click",async()=>{if(!confirm("Видалити це запитання?"))return;const {error}=await client.from("krok_questions").delete().eq("id",q.id);if(error){if(typeof showToast==="function")showToast("Не вдалося видалити запитання.");}else refreshList();});
-        actions.append(toggle,remove);row.append(actions);listPanel.append(row);
+        actions.append(edit,toggle,remove);row.append(actions);listPanel.append(row);
       });
     };
     directionSelect.addEventListener("change",refreshList);
@@ -341,6 +357,19 @@
       const userId=auth.user&&auth.user.id;
       if(!userId){if(typeof showToast==="function")showToast("Не вдалося визначити користувача.");return;}
       save.disabled=true;save.textContent="Зберігаю…";
+      if(editingQuestionId){
+        try{
+          await invokeKrok({
+            action:"update_question",question_id:editingQuestionId,prompt:prompt.value.trim(),options,
+            correct_index:Number(correct.value),topic:topic.value.trim(),difficulty:difficulty.value,
+            explanation:explanation.value.trim(),image_url:imageUrl.value.trim()||null,is_published:publish.checked
+          });
+          editingQuestionId=null;prompt.value="";topic.value="";optionInputs.forEach(x=>x.value="");
+          explanation.value="";imageUrl.value="";publish.checked=false;
+          form.querySelector("h2").textContent="Нове запитання";save.disabled=false;save.textContent="Зберегти запитання";
+          if(typeof showToast==="function")showToast("Зміни запитання збережено.");refreshList();return;
+        }catch(error){save.disabled=false;save.textContent="Зберегти зміни";if(typeof showToast==="function")showToast(error.message);return;}
+      }
       const {data:question,error}=await client.from("krok_questions").insert({
         direction_id:directionSelect.value,prompt:prompt.value.trim(),options,topic:topic.value.trim(),
         difficulty:difficulty.value,explanation:explanation.value.trim(),image_url:imageUrl.value.trim()||null,
