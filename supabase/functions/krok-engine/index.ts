@@ -130,6 +130,71 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  if (payload.action === "get_question_for_edit" || payload.action === "update_question") {
+    const questionId = payload.question_id;
+    if (!validUuid(questionId)) return json(400, { error: "A valid question_id is required" });
+    const { data: roles, error: rolesError } = await admin.from("user_roles").select("role").eq("user_id", userId);
+    if (rolesError) return json(500, { error: "Could not verify staff role" });
+    const isAdmin = (roles || []).some(r => r.role === "admin");
+    const isTeacher = (roles || []).some(r => r.role === "teacher");
+    if (!isAdmin && !isTeacher) return json(403, { error: "Teacher or administrator access is required" });
+
+    const { data: question, error: questionError } = await admin.from("krok_questions")
+      .select("id,direction_id,prompt,options,topic,difficulty,explanation,image_url,is_published,created_by")
+      .eq("id", questionId).maybeSingle();
+    if (questionError) return json(500, { error: "Could not load question" });
+    if (!question) return json(404, { error: "Question not found" });
+    if (!isAdmin && question.created_by !== userId) return json(403, { error: "You can edit only your own questions" });
+
+    const { data: answerKey, error: keyError } = await admin.from("krok_question_keys")
+      .select("correct_index").eq("question_id", questionId).maybeSingle();
+    if (keyError) return json(500, { error: "Could not load answer key" });
+
+    if (payload.action === "get_question_for_edit") {
+      return json(200, {
+        question: {
+          id: question.id, direction_id: question.direction_id, prompt: question.prompt,
+          options: question.options, topic: question.topic, difficulty: question.difficulty,
+          explanation: question.explanation, image_url: question.image_url, is_published: question.is_published
+        },
+        correct_index: answerKey?.correct_index ?? 0
+      });
+    }
+
+    const prompt = String(payload.prompt || "").trim();
+    const options = payload.options;
+    const correctIndex = Number(payload.correct_index);
+    const difficulty = String(payload.difficulty || "medium");
+    const topic = String(payload.topic || "").trim();
+    const explanation = String(payload.explanation || "").trim();
+    const imageUrl = payload.image_url ? String(payload.image_url).trim() : null;
+    const isPublished = payload.is_published === true;
+    if (prompt.length < 1 || prompt.length > 5000 || !Array.isArray(options) || options.length < 2 || options.length > 8 ||
+        options.some(option => typeof option !== "string" || !option.trim()) ||
+        !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length ||
+        !["easy","medium","hard"].includes(difficulty)) {
+      return json(400, { error: "Question fields or answer options are invalid" });
+    }
+    if (imageUrl && !/^https?:\/\//i.test(imageUrl)) return json(400, { error: "Image URL must use HTTP or HTTPS" });
+
+    const previousKey = answerKey?.correct_index;
+    const { error: saveKeyError } = await admin.from("krok_question_keys").upsert({
+      question_id: questionId, correct_index: correctIndex, updated_at: new Date().toISOString()
+    }, { onConflict: "question_id" });
+    if (saveKeyError) return json(500, { error: "Could not update correct answer" });
+
+    const { error: saveQuestionError } = await admin.from("krok_questions").update({
+      prompt, options, topic, difficulty, explanation, image_url: imageUrl,
+      is_published: isPublished, updated_at: new Date().toISOString()
+    }).eq("id", questionId);
+    if (saveQuestionError) {
+      if (previousKey === undefined) await admin.from("krok_question_keys").delete().eq("question_id", questionId);
+      else await admin.from("krok_question_keys").update({ correct_index: previousKey }).eq("question_id", questionId);
+      return json(500, { error: "Could not save question changes" });
+    }
+    return json(200, { saved: true, question_id: questionId, is_published: isPublished });
+  }
+
   if (payload.action === "resume") {
     const attemptId = payload.attempt_id;
     if (!validUuid(attemptId)) return json(400, { error: "A valid attempt_id is required" });
