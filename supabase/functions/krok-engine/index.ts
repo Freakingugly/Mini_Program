@@ -227,7 +227,7 @@ Deno.serve(async (req: Request) => {
           is_correct: isCorrect,
           explanation: q.explanation || ""
         };
-      }).filter(Boolean);
+      }).filter(q => q !== null);
 
       const correct = review.filter(q => q.is_correct).length;
       const score = Math.round(correct * 100 / attempt.total_count);
@@ -282,7 +282,7 @@ Deno.serve(async (req: Request) => {
         is_correct: selectedIndex !== null && selectedIndex === correctIndex,
         explanation: q.explanation || ""
       };
-    }).filter(Boolean);
+    }).filter(q => q !== null);
     return json(200, { result: {
       attempt_id: attemptId, direction_id: attempt.direction_id, mode: attempt.mode,
       total_count: attempt.total_count, correct_count: attempt.correct_count,
