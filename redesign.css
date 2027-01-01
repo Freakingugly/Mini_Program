@@ -284,3 +284,21 @@ body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
  #screen-admin .ml-admin-overview .ml-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
  #screen-admin .admin-panel-card { max-width:100%; }
 }
+
+/* Keep the redesigned navigation consistent when legacy screens are opened. */
+body.ml-redesign-active .home-bottom-nav { display:none !important; }
+body.ml-redesign-active[data-current-screen="screen-dashboard"] .home-bottom-nav,
+body.ml-redesign-active[data-current-screen="screen-learning"] .home-bottom-nav,
+body.ml-redesign-active[data-current-screen="screen-krok"] .home-bottom-nav,
+body.ml-redesign-active[data-current-screen="screen-statistics"] .home-bottom-nav,
+body.ml-redesign-active[data-current-screen="screen-profile"] .home-bottom-nav,
+body.ml-redesign-active[data-current-screen="screen-home"] .home-bottom-nav { display:grid !important; }
+@media (min-width: 900px) {
+  body.ml-redesign-active .home-bottom-nav { display:none !important; }
+  body.ml-redesign-active[data-current-screen="screen-dashboard"] .home-bottom-nav,
+  body.ml-redesign-active[data-current-screen="screen-learning"] .home-bottom-nav,
+  body.ml-redesign-active[data-current-screen="screen-krok"] .home-bottom-nav,
+  body.ml-redesign-active[data-current-screen="screen-statistics"] .home-bottom-nav,
+  body.ml-redesign-active[data-current-screen="screen-profile"] .home-bottom-nav,
+  body.ml-redesign-active[data-current-screen="screen-home"] .home-bottom-nav { display:flex !important; }
+}
