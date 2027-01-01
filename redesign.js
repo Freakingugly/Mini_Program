@@ -430,8 +430,14 @@
           const line=make("div","ml-subject-row");
           const title=make("strong","",a.mode==="exam"?"Імітація іспиту":"Тренування");
           const summary=make("span","",a.status==="in_progress"?"У процесі":String(a.score)+"% · "+a.correct_count+"/"+a.total_count);
-          const review=make("button","ml-chip","Розбір");review.type="button";review.addEventListener("click",async()=>{try{const data=await invokeKrok({action:"finish",attempt_id:a.id});renderKrokResult(data.result);}catch(error){if(typeof showToast==="function")showToast(error.message);}});
-          line.append(title,summary,review);content.append(line);
+          const action=make("button","ml-chip",a.status==="in_progress"?"Продовжити":"Розбір");action.type="button";
+          action.addEventListener("click",async()=>{
+            try{
+              if(a.status==="in_progress")await resumeKrokAttempt(a.id);
+              else{const data=await invokeKrok({action:"finish",attempt_id:a.id});renderKrokResult(data.result);}
+            }catch(error){if(typeof showToast==="function")showToast(error.message);}
+          });
+          line.append(title,summary,action);content.append(line);
         });
         return;
       }
@@ -467,6 +473,17 @@
       }
     };
     drawTab("all");
+  };
+
+  const resumeKrokAttempt = async (attemptId) => {
+    const data=await invokeKrok({action:"resume",attempt_id:attemptId});
+    activeKrokAttempt=data;activeKrokAnswers={};activeKrokIndex=0;
+    (data.answers||[]).forEach(a=>{activeKrokAnswers[a.question_id]={selected_index:a.selected_index,feedback:a.feedback||null};});
+    const firstOpen=data.questions.findIndex(q=>!activeKrokAnswers[q.id]||(data.mode==="exam"||data.answer_review==="after_finish"));
+    activeKrokIndex=firstOpen>=0?firstOpen:Math.max(0,data.questions.length-1);
+    if(activeKrokTimer){clearInterval(activeKrokTimer);activeKrokTimer=null;}
+    renderKrokAttempt();
+    if(data.time_limit_seconds>0)startKrokTimer();
   };
 
   const startKrokAttempt = async (directionId,mode,count,answerReview) => {
