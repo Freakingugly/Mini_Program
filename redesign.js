@@ -240,7 +240,7 @@
       for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
         importStatus.textContent="Читаю PDF: сторінка "+pageNo+" із "+pdf.numPages+"…";
         const page=await pdf.getPage(pageNo),content=await page.getTextContent();
-        text+=content.items.map(item=>item.str||"").join("\n")+"\n";
+        text+=content.items.map(item=>(item.str||"")+(item.hasEOL?"\n":" ")).join("")+"\n";
       }
       if(text.replace(/\s/g,"").length>100)return text;
       if(pdf.numPages>20)throw new Error("PDF схожий на сканований і має понад 20 сторінок. Для безпечного OCR розділи його на менші файли.");
