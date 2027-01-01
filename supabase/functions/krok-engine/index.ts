@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
       time_limit_seconds: attempt.time_limit_seconds,
       answer_review: attempt.answer_review,
       total_count: attempt.total_count,
-      questions: ids.map(id => questions.find(q => q.id === id)).filter(q => q !== undefined),
+      questions: ids.map(id => { const q = questions.find(item => item.id === id); return q ? { id: q.id, prompt: q.prompt, options: q.options, topic: q.topic, difficulty: q.difficulty, image_url: q.image_url } : null; }).filter(q => q !== null),
       answers
     });
   }
