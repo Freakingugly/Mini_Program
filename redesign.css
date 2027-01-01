@@ -214,3 +214,45 @@ body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 #screen-admin .admin-panel-card-copy small { color:var(--ml-muted); line-height:1.45; }
 #screen-admin .admin-panel-card-arrow { color:var(--ml-primary); font-size:22px; }
 @media(min-width:900px){#screen-admin{max-width:1240px !important;}#screen-admin .admin-panel-card{max-width:900px;}}
+
+#screen-profile { gap:16px; padding-bottom:112px !important; }
+#screen-profile .profile-hero {
+  display:grid; grid-template-columns:76px minmax(0,1fr); gap:12px 16px;
+  padding:22px; border-radius:26px; color:#fff;
+  background:radial-gradient(circle at 92% 5%,rgba(255,255,255,.2),transparent 32%),linear-gradient(125deg,#173e69,#246ea4 60%,#3c9eb0);
+  box-shadow:0 18px 40px rgba(27,76,120,.18);
+}
+#screen-profile .profile-avatar { width:68px; height:68px; border-radius:22px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.28); box-shadow:none; }
+#screen-profile .profile-meta { color:rgba(255,255,255,.82); font-size:12px; line-height:1.8; min-width:0; }
+#screen-profile .profile-meta b { color:#fff; font-weight:800; }
+#screen-profile .profile-hero h2 { grid-column:1/-1; margin:4px 0 0; color:#fff !important; font-size:19px; }
+#screen-profile .profile-summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#screen-profile .profile-summary { min-width:0; padding:18px; border-radius:19px; background:var(--ml-surface); border:1px solid var(--ml-border); box-shadow:var(--ml-shadow); }
+#screen-profile .profile-summary strong { display:block; font-size:26px; color:var(--ml-primary); font-variant-numeric:tabular-nums; }
+#screen-profile .profile-summary span { display:block; margin-top:5px; color:var(--ml-muted); font-size:12px; }
+#screen-profile .profile-favorites-card { border:1px solid var(--ml-border); border-radius:19px; background:var(--ml-surface); color:var(--ml-text); box-shadow:var(--ml-shadow); padding:16px; }
+#screen-profile .profile-favorites-copy strong { color:var(--ml-text); }
+#screen-profile .profile-favorites-copy small { color:var(--ml-muted); }
+#screen-profile .profile-achievements { border:1px solid var(--ml-border); border-radius:22px; background:var(--ml-surface); color:var(--ml-text); padding:19px; box-shadow:var(--ml-shadow); }
+#screen-profile .profile-achievements-top strong,#screen-profile .profile-achievements-title { color:var(--ml-text); }
+#screen-profile .profile-achievements-top small,#screen-profile .profile-xp-next { color:var(--ml-muted); }
+#screen-profile .profile-xp-track { background:var(--ml-surface-soft); }
+#screen-profile .profile-xp-fill { background:linear-gradient(90deg,var(--ml-primary),var(--ml-accent)); }
+#screen-profile .theme-picker { border:1px solid var(--ml-border); border-radius:22px; background:var(--ml-surface); padding:17px; box-shadow:var(--ml-shadow); }
+#screen-profile .theme-picker-head strong { color:var(--ml-text); }
+#screen-profile .theme-picker-head small { color:var(--ml-muted); }
+#screen-profile .theme-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+#screen-profile .theme-choice { min-width:0; display:flex; align-items:center; justify-content:center; gap:8px; padding:11px 8px; border-radius:14px; border:1px solid var(--ml-border); background:var(--ml-surface-soft); color:var(--ml-text); font-size:12px; }
+#screen-profile .theme-choice[aria-pressed="true"] { border-color:var(--ml-primary); color:var(--ml-primary); background:color-mix(in srgb,var(--ml-primary) 10%,var(--ml-surface)); }
+#screen-profile .theme-choice strong { font-size:11px; }
+#screen-profile .profile-section-title { color:var(--ml-text); font-size:18px; font-weight:800; }
+#screen-profile .teacher-section { border:1px solid var(--ml-border); border-radius:20px; background:var(--ml-surface); padding:18px; box-shadow:var(--ml-shadow); }
+#screen-profile .teacher-section h3 { color:var(--ml-text); }
+#screen-profile .teacher-section .teacher-muted { color:var(--ml-muted); }
+#screen-teacher { gap:16px; padding-bottom:112px !important; }
+#screen-teacher .teacher-section,#screen-teacher .teacher-feature-card,#screen-teacher .teacher-test-card { border-radius:20px; box-shadow:var(--ml-shadow); }
+@media(max-width:520px) {
+  #screen-profile .profile-hero { grid-template-columns:60px minmax(0,1fr); padding:17px; gap:10px 12px; }
+  #screen-profile .profile-avatar { width:56px; height:56px; border-radius:18px; }
+  #screen-profile .theme-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
