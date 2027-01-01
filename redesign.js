@@ -829,7 +829,8 @@
 
   const enhanceTeacherWorkspace = () => {
     const screen=$("screen-teacher"), dashboard=$("teacher-dashboard"), host=dashboard?.querySelector(".teacher-screen")||dashboard;
-    if(!screen||!dashboard||!host||host.querySelector(".ml-teacher-workspace"))return;
+    if(!screen||!dashboard||!host)return;
+    let workspace=host.querySelector(".ml-teacher-workspace");
     const sections={
       import:$("teacher-import-word")?.closest(".teacher-section"),
       create:$("teacher-test-title")?.closest(".teacher-section"),
@@ -837,48 +838,110 @@
       tests:$("teacher-tests-section"),
       results:$("teacher-results-page")
     };
-    const workspace=make("div","ml-teacher-workspace");
-    workspace.innerHTML=`
-      <section class="ml-teacher-hero">
-        <div><span class="ml-teacher-eyebrow">TEACHER WORKSPACE</span><h1>Кабінет викладача</h1><p>Керуйте навчальними матеріалами, тестами та результатами студентів в одному місці.</p></div>
-        <div class="ml-teacher-hero-icon" aria-hidden="true">🎓</div>
-      </section>
-      <section class="ml-teacher-overview">
-        <div><span>Робочий простір</span><strong>Ваші навчальні інструменти</strong><small>Оберіть потрібний розділ нижче</small></div>
-      </section>
-      <div class="ml-teacher-grid">
-        <button type="button" data-teacher-view="tests"><span class="ml-teacher-tile-icon">▤</span><strong>Мої тести</strong><small>Перегляд, публікація та редагування</small><b>Відкрити →</b></button>
-        <button type="button" data-teacher-view="create"><span class="ml-teacher-tile-icon">＋</span><strong>Створити тест</strong><small>Новий тест і власні запитання</small><b>Створити →</b></button>
-        <button type="button" data-teacher-view="bank"><span class="ml-teacher-tile-icon">▦</span><strong>Банк запитань</strong><small>Зберігайте та впорядковуйте питання</small><b>Відкрити →</b></button>
-        <button type="button" data-teacher-view="import"><span class="ml-teacher-tile-icon">⇧</span><strong>Імпорт запитань</strong><small>Завантаження з Word та Excel</small><b>Імпортувати →</b></button>
-        <button type="button" data-teacher-view="krok"><span class="ml-teacher-tile-icon">✚</span><strong>Банк КРОК</strong><small>Керування екзаменаційними питаннями</small><b>Перейти →</b></button>
-        <button type="button" data-teacher-view="stats"><span class="ml-teacher-tile-icon">▥</span><strong>Статистика</strong><small>Успішність і динаміка результатів</small><b>Переглянути →</b></button>
-        <button type="button" data-teacher-view="library"><span class="ml-teacher-tile-icon">▤</span><strong>Бібліотека</strong><small>Навчальні матеріали та документи</small><b>Відкрити →</b></button>
-      </div>
-      <div class="ml-teacher-section-heading"><span>Розділ кабінету</span><button type="button" data-teacher-home>← До огляду</button></div>
-      <div class="ml-teacher-active-title">Оберіть розділ</div>`;
-    host.prepend(workspace);
-    const title=workspace.querySelector(".ml-teacher-active-title");
-    const heading=workspace.querySelector(".ml-teacher-section-heading");
-    const home=()=>{Object.values(sections).forEach(el=>{if(el)el.hidden=true;});workspace.querySelector(".ml-teacher-grid").hidden=false;heading.hidden=true;title.textContent="";};
+    if(!workspace){
+      workspace=make("div","ml-teacher-workspace");
+      workspace.innerHTML=`
+        <header class="ml-teacher-hero">
+          <div class="ml-teacher-hero-copy"><span class="ml-teacher-eyebrow">MEDICAL LEARNING • TEACHER SPACE</span><h1>Кабінет викладача</h1><p>Усе для створення навчання, керування тестами та аналізу результатів — в одному робочому просторі.</p><div class="ml-teacher-hero-actions"><button type="button" data-teacher-view="create">＋ Створити тест</button><button type="button" data-teacher-view="tests">Мої тести <span>→</span></button></div></div>
+          <div class="ml-teacher-hero-art" aria-hidden="true"><span>✚</span><i>🎓</i></div>
+        </header>
+        <div class="ml-teacher-layout">
+          <aside class="ml-teacher-sidebar">
+            <div class="ml-teacher-sidebar-label">РОБОЧИЙ ПРОСТІР</div>
+            <button type="button" class="active" data-teacher-view="overview"><span>⌂</span> Огляд</button>
+            <button type="button" data-teacher-view="tests"><span>▤</span> Мої тести</button>
+            <button type="button" data-teacher-view="create"><span>＋</span> Створити тест</button>
+            <button type="button" data-teacher-view="bank"><span>▦</span> Банк запитань</button>
+            <button type="button" data-teacher-view="krok"><span>✚</span> Банк КРОК</button>
+            <button type="button" data-teacher-view="import"><span>⇧</span> Імпорт запитань</button>
+            <div class="ml-teacher-sidebar-label ml-teacher-sidebar-spacer">АНАЛІТИКА ТА МАТЕРІАЛИ</div>
+            <button type="button" data-teacher-view="results"><span>◫</span> Результати студентів</button>
+            <button type="button" data-teacher-view="library"><span>▧</span> Бібліотека</button>
+            <button type="button" data-teacher-view="stats"><span>▥</span> Статистика</button>
+            <div class="ml-teacher-sidebar-foot"><span>✦</span><div><b>Ваш простір навчання</b><small>Створюйте. Навчайте. Аналізуйте.</small></div></div>
+          </aside>
+          <main class="ml-teacher-main">
+            <div class="ml-teacher-main-heading"><div><span class="ml-teacher-eyebrow">ПАНЕЛЬ КЕРУВАННЯ</span><h2 data-teacher-title>Огляд</h2><p data-teacher-subtitle>Вітаємо у вашому робочому просторі.</p></div><span class="ml-teacher-live"><i></i> Робочий простір</span></div>
+            <section class="ml-teacher-overview" data-teacher-overview>
+              <div class="ml-teacher-welcome"><div><h3>Плануйте навчання ефективніше</h3><p>Почніть зі створення тесту або відкрийте банк запитань, щоб зібрати власний навчальний матеріал.</p></div><span aria-hidden="true">📚</span></div>
+              <div class="ml-teacher-metrics">
+                <article><span class="ml-teacher-metric-icon">▤</span><div><small>Мої тести</small><strong data-teacher-count="tests">—</strong><em>У вашому кабінеті</em></div></article>
+                <article><span class="ml-teacher-metric-icon">▦</span><div><small>Банк запитань</small><strong data-teacher-count="questions">—</strong><em>Ваші матеріали</em></div></article>
+                <article><span class="ml-teacher-metric-icon">◫</span><div><small>Результати</small><strong>Доступні</strong><em>За кожним тестом</em></div></article>
+              </div>
+              <div class="ml-teacher-section-title"><div><h3>Швидкий доступ</h3><p>Найважливіші інструменти викладача</p></div></div>
+              <div class="ml-teacher-grid">
+                <button type="button" data-teacher-view="create"><span class="ml-teacher-tile-icon">＋</span><strong>Створити тест</strong><small>Конструктор тестів із власними запитаннями</small><b>Перейти до створення <span>→</span></b></button>
+                <button type="button" data-teacher-view="tests"><span class="ml-teacher-tile-icon">▤</span><strong>Мої тести</strong><small>Редагування, публікація та керування</small><b>Відкрити тести <span>→</span></b></button>
+                <button type="button" data-teacher-view="bank"><span class="ml-teacher-tile-icon">▦</span><strong>Банк запитань</strong><small>Зберігайте питання для повторного використання</small><b>Відкрити банк <span>→</span></b></button>
+                <button type="button" data-teacher-view="import"><span class="ml-teacher-tile-icon">⇧</span><strong>Імпорт запитань</strong><small>Перенесення матеріалів із Word та Excel</small><b>Завантажити файл <span>→</span></b></button>
+                <button type="button" data-teacher-view="krok"><span class="ml-teacher-tile-icon">✚</span><strong>Банк КРОК</strong><small>Екзаменаційні питання за напрямами</small><b>Керувати КРОК <span>→</span></b></button>
+                <button type="button" data-teacher-view="results"><span class="ml-teacher-tile-icon">◫</span><strong>Результати студентів</strong><small>Перегляд відповідей та успішності</small><b>Переглянути <span>→</span></b></button>
+                <button type="button" data-teacher-view="library"><span class="ml-teacher-tile-icon">▧</span><strong>Бібліотека</strong><small>Навчальні матеріали та документи</small><b>Відкрити <span>→</span></b></button>
+                <button type="button" data-teacher-view="stats"><span class="ml-teacher-tile-icon">▥</span><strong>Статистика</strong><small>Прогрес і результати навчання</small><b>Переглянути <span>→</span></b></button>
+              </div>
+            </section>
+            <div class="ml-teacher-active-panel" data-teacher-active hidden><div class="ml-teacher-panel-toolbar"><button type="button" data-teacher-view="overview">← До огляду</button><span data-teacher-panel-hint></span></div><div data-teacher-section-slot></div></div>
+          </main>
+        </div>`;
+      host.prepend(workspace);
+    }
+    const overview=workspace.querySelector("[data-teacher-overview]");
+    const active=workspace.querySelector("[data-teacher-active]");
+    const slot=workspace.querySelector("[data-teacher-section-slot]");
+    const title=workspace.querySelector("[data-teacher-title]");
+    const subtitle=workspace.querySelector("[data-teacher-subtitle]");
+    const labels={
+      overview:["Огляд","Вітаємо у вашому робочому просторі."],
+      tests:["Мої тести","Керуйте створеними тестами та їх публікацією."],
+      create:["Створення тесту","Створіть тест вручну або сформуйте його з банку."],
+      bank:["Банк запитань","Ваші запитання, теми та складність."],
+      import:["Імпорт запитань","Завантажте навчальні матеріали та перевірте їх перед збереженням."],
+      results:["Результати студентів","Оберіть тест у розділі «Мої тести», щоб переглянути результати."],
+      krok:["Банк КРОК","Керування екзаменаційними питаннями."],
+      library:["Бібліотека","Навчальні матеріали та документи."],
+      stats:["Статистика","Показники та динаміка навчання."]
+    };
+    const showHome=()=>{
+      Object.values(sections).forEach(el=>{if(el&&el.parentElement===slot)el.hidden=true;});
+      slot.replaceChildren();active.hidden=true;overview.hidden=false;
+      workspace.querySelectorAll("[data-teacher-view]").forEach(b=>b.classList.toggle("active",b.dataset.teacherView==="overview"));
+      title.textContent=labels.overview[0];subtitle.textContent=labels.overview[1];
+      const testRows=$("teacher-tests-list")?.querySelectorAll(".teacher-test-card").length;
+      const bankRows=$("teacher-bank-list")?.querySelectorAll(".teacher-bank-item").length;
+      const tc=workspace.querySelector('[data-teacher-count="tests"]'),qc=workspace.querySelector('[data-teacher-count="questions"]');
+      if(tc&&Number.isFinite(testRows))tc.textContent=String(testRows);
+      if(qc&&Number.isFinite(bankRows))qc.textContent=String(bankRows);
+    };
     const open=(key)=>{
+      if(key==="overview"){showHome();return;}
       if(key==="krok"){show("screen-krok");return;}
       if(key==="stats"){show("screen-statistics");return;}
       if(key==="library"){show("screen-learning");return;}
-      Object.values(sections).forEach(el=>{if(el)el.hidden=true;});
+      if(key==="results"){
+        key="tests";
+        const hint=workspace.querySelector("[data-teacher-panel-hint]");
+        if(hint)hint.textContent="Відкрийте «Результати» біля потрібного тесту.";
+      }
       const el=sections[key];if(!el)return;
-      el.hidden=false;workspace.querySelector(".ml-teacher-grid").hidden=true;heading.hidden=false;
-      const labels={tests:"Мої тести",create:"Створення тесту",bank:"Банк запитань",import:"Імпорт запитань",results:"Результати студентів"};
-      title.textContent=labels[key]||"Розділ";
-      if(key==="tests"&&typeof window.loadTests==="function"){}
+      if(el.parentElement!==slot)slot.append(el);
+      Object.values(sections).forEach(item=>{if(item&&item!==el&&item.parentElement===slot)item.hidden=true;});
+      el.hidden=false;overview.hidden=true;active.hidden=false;
+      title.textContent=labels[key][0];subtitle.textContent=labels[key][1];
+      workspace.querySelectorAll("[data-teacher-view]").forEach(b=>b.classList.toggle("active",b.dataset.teacherView===key));
       el.scrollIntoView({behavior:"smooth",block:"start"});
+      if(key==="tests")el.querySelector("#teacher-tests-list")?.scrollIntoView({block:"nearest"});
+      if(key==="bank")$("teacher-bank-load")?.click();
     };
-    workspace.addEventListener("click",event=>{
-      const btn=event.target.closest("[data-teacher-view],[data-teacher-home]");if(!btn)return;
-      if(btn.hasAttribute("data-teacher-home"))home();else open(btn.dataset.teacherView);
-    });
-    home();
+    if(!workspace.dataset.bound){
+      workspace.addEventListener("click",event=>{
+        const button=event.target.closest("[data-teacher-view]");if(button){event.preventDefault();open(button.dataset.teacherView);}
+      });
+      workspace.dataset.bound="1";
+    }
+    showHome();
   };
+
   const init = () => {
     const shell=document.querySelector(".app-shell")||document.body;
     addScreen("screen-dashboard","");
