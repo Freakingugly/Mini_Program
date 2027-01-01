@@ -630,7 +630,8 @@
     const grid=$("theme-grid");if(grid){
       grid.innerHTML="";
       [["light","Світла","☀"],["dark","Темна","☾"],["auto","Як на пристрої","◐"]].forEach(([value,label,icon])=>{
-        const button=make("button","theme-choice");button.type="button";button.dataset.themeChoice=value;button.setAttribute("aria-pressed","false");
+        const button=make("button","theme-choice");button.type="button";button.dataset.themeChoice=value;const currentTheme=(()=>{try{return localStorage.getItem("medical_tests_app_theme_v2")||"light";}catch(_){return"light";}})();
+        button.setAttribute("aria-pressed",String(value===currentTheme));
         button.append(make("span","",icon),make("strong","",label));grid.append(button);
       });
     }
