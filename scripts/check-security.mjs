@@ -27,6 +27,15 @@ const baseSchema = read("supabase/schema.sql");
 const startAttempt = read("supabase/functions/start-test-attempt/index.ts");
 const migrationFiles = fs.readdirSync(path.join(process.cwd(), "supabase/migrations")).filter(name => name.endsWith(".sql"));
 const migrationVersions = migrationFiles.map(name => name.split("_")[0]);
+const krokMigration = read("supabase/migrations/20270101191353_create_independent_krok_question_banks.sql");
+const krokAttemptsMigration = read("supabase/migrations/20270101191426_add_krok_attempt_session_support.sql");
+const krokFavoritesMigration = read("supabase/migrations/20270101191539_add_krok_user_favorites.sql");
+const krokKeysMigration = read("supabase/migrations/20270101191643_restrict_krok_answer_key_access.sql");
+const krokGrantsMigration = read("supabase/migrations/20270101192015_tighten_krok_table_grants.sql");
+const krokExposureMigration = read("supabase/migrations/20270101192523_hide_krok_explanations_from_public_api.sql");
+const krokFunction = read("supabase/functions/krok-engine/index.ts");
+const redesignJs = read("redesign.js");
+
 
 check(submit.includes('.eq("moderation_status", "active")'), "Submission endpoint must reject hidden/removed tests.");
 check(submit.includes('.eq("is_published", true)'), "Submission endpoint must require published tests.");
@@ -105,4 +114,19 @@ for (const item of checks) {
   else { console.error("FAIL", item.message); failed = true; }
 }
 if (failed) process.exit(1);
+
+check(["krok1","krok2","krok_m","krok_v"].every(id => krokMigration.includes("'" + id + "'")), "KROK question banks are separated into four independent directions.");
+check(["krok_directions","krok_questions","krok_question_keys","krok_attempts","krok_attempt_answers"].every(table => krokMigration.includes("alter table public." + table + " enable row level security")), "Every KROK core table enables row-level security.");
+check(krokKeysMigration.includes("q.created_by = (select auth.uid())") && krokKeysMigration.includes("has_role('admin'::text)"), "KROK answer keys are limited to their teacher-owner and admins.");
+check(krokExposureMigration.includes("revoke select on table public.krok_questions from public, anon, authenticated") &&
+  !/grant select\s*\([\s\S]*?explanation/i.test(krokExposureMigration),
+  "Public KROK question access excludes explanations and answer keys.");
+check(krokGrantsMigration.includes("from public, anon, authenticated") && krokGrantsMigration.includes("to service_role"), "KROK table grants explicitly remove public access and preserve server access.");
+check(krokFunction.includes('auth.getUser(bearer)') && ['start','resume','answer','finish'].every(action => krokFunction.includes('payload.action === "' + action + '"')), "KROK attempts use authenticated server-side start, resume, answer and finish actions.");
+check(krokFunction.includes('from("krok_question_keys")') && krokFunction.includes("correct_index") && krokFunction.includes("completed_at"), "KROK grading reads protected answer keys and stores server-calculated results.");
+check(config.includes("[functions.krok-engine]\nverify_jwt = true") && deploy.includes("supabase functions deploy krok-engine --project-ref ispgwamqnlkqlnjpxtuo --yes"), "KROK engine JWT verification and deployment are configured.");
+check(!redesignJs.includes('from("krok_question_keys")') && redesignJs.includes('functions.invoke("krok-engine"'), "Browser KROK UI calls the server engine and never reads answer-key rows directly.");
+check(redesignJs.includes("extractPdfText") && redesignJs.includes("mammoth") && redesignJs.includes("XLSX.read"), "KROK manager supports Word, Excel and PDF imports.");
+check(redesignJs.includes('String.fromCharCode(65+i)') && redesignJs.includes('for(let i=0;i<5;i++)'), "KROK authoring supports the standard five-option question format.");
+
 console.log("Security regression checks passed:", checks.length);
