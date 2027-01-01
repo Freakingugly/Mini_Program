@@ -476,7 +476,7 @@
     const nav=document.querySelector(".home-bottom-nav"); if(!nav)return;
     const existing=[
       ["btn-nav-home","Головна","⌂","screen-dashboard"],
-      ["btn-open-library","Навчання","▤","screen-learning"],
+      ["btn-nav-learning","Навчання","▤","screen-learning"],
       ["btn-nav-krok","КРОК","✚","screen-krok"],
       ["btn-nav-stats","Статистика","▥","screen-statistics"],
       ["btn-nav-profile","Профіль","◉","screen-profile"]
