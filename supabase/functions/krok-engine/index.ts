@@ -159,6 +159,13 @@ Deno.serve(async (req: Request) => {
       .select("correct_index").eq("question_id", questionId).maybeSingle();
     if (keyError || !key) return json(500, { error: "Correct answer is not configured for this question" });
 
+    if (attempt.mode === "training" && attempt.answer_review === "after_each") {
+      const { data: prior, error: priorError } = await admin.from("krok_attempt_answers")
+        .select("selected_index,is_correct").eq("attempt_id", attemptId).eq("question_id", questionId).maybeSingle();
+      if (priorError) return json(500, { error: "Could not verify previous answer" });
+      if (prior) return json(409, { error: "This training question has already been answered" });
+    }
+
     const isCorrect = Number(selectedIndex) === key.correct_index;
     const { error: saveError } = await admin.from("krok_attempt_answers").upsert({
       attempt_id: attemptId,
