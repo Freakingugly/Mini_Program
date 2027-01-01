@@ -625,6 +625,19 @@
         directionStats.append(line);
       });
       krokPanel.append(make("h3","ml-section-title","За напрямами"),directionStats);
+      const attemptIds=krokAttempts.map(x=>x.id);
+      if(attemptIds.length){
+        const {data:wrong}=await client.from("krok_attempt_answers").select("question_id").in("attempt_id",attemptIds).eq("is_correct",false).limit(500);
+        const questionIds=[...new Set((wrong||[]).map(x=>x.question_id))];
+        if(questionIds.length){
+          const {data:weakQuestions}=await client.from("krok_questions").select("id,topic").in("id",questionIds);
+          const topicCounts=new Map();
+          (weakQuestions||[]).forEach(q=>{const topic=q.topic||"Без теми";topicCounts.set(topic,(topicCounts.get(topic)||0)+1);});
+          const weakPanel=make("div","");
+          [...topicCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).forEach(([topic,n])=>weakPanel.append(make("div","ml-subject-row",topic+" · "+n+" помилок")));
+          if(topicCounts.size)krokPanel.append(make("h3","ml-section-title","Теми для повторення"),weakPanel);
+        }
+      }
     }else{
       krokPanel.append(make("div","ml-chart-empty","Після першого завершеного тренування або іспиту тут з’являться окремі графіки КРОК та результати за кожним напрямом."));
     }
