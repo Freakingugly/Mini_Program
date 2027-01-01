@@ -145,7 +145,7 @@ Deno.serve(async (req: Request) => {
     }
     const ids = attempt.question_ids as string[];
     const [{ data: questions, error: questionsError }, { data: savedAnswers, error: answersError }, { data: direction }] = await Promise.all([
-      admin.from("krok_questions").select("id,prompt,options,topic,difficulty,image_url").in("id", ids),
+      admin.from("krok_questions").select("id,prompt,options,topic,difficulty,image_url,explanation").in("id", ids),
       admin.from("krok_attempt_answers").select("question_id,selected_index").eq("attempt_id", attemptId),
       admin.from("krok_directions").select("title").eq("id", attempt.direction_id).maybeSingle()
     ]);
@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
         feedback: correctIndex === undefined ? null : {
           is_correct: selectedIndex === correctIndex,
           correct_index: correctIndex,
-          explanation: ""
+          explanation: questions.find(q => q.id === questionId)?.explanation || ""
         }
       };
     });
