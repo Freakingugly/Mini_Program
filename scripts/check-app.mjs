@@ -31,6 +31,13 @@ else {
 // KROK redesign regression coverage.
 // Validate the separately maintained redesign assets as part of the application smoke check.
 const redesignScript = path.join(root, "redesign.js");
+const redesignSource = fs.existsSync(redesignScript) ? fs.readFileSync(redesignScript, "utf8") : "";
+if (!redesignSource.includes("q.options.length!==5") ||
+    !redesignSource.includes("q.correct_index>=5") ||
+    !redesignSource.includes("questions.length>100") ||
+    !redesignSource.includes("Варіант 1–5")) {
+  fail("KROK import must reject questions that do not match the five-option editor and keep batches bounded.");
+} else pass("KROK import validates exactly five options and caps each batch at 100 questions.");
 if (!fs.existsSync(redesignScript) || !html.includes('src="./redesign.js')) {
   fail("The redesigned application script is missing or is not linked from index.html.");
 } else {
