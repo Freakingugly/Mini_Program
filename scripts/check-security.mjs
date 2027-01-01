@@ -22,6 +22,8 @@ const anonBankMigration = read("supabase/migrations/20261215085447_revoke_anon_t
 const teacherBankHardening = read("supabase/migrations/20270101184126_secure_teacher_question_bank.sql");
 const timingMigration = read("supabase/migrations/20270101184153_server_authoritative_test_timing.sql");
 const timingOptimization = read("supabase/migrations/20270101184406_optimize_verified_quiz_and_session_indexes.sql");
+const sessionExpiryMigration = read("supabase/migrations/20270101184811_extend_test_session_expiry_for_max_duration.sql");
+const baseSchema = read("supabase/schema.sql");
 const startAttempt = read("supabase/functions/start-test-attempt/index.ts");
 const migrationFiles = fs.readdirSync(path.join(process.cwd(), "supabase/migrations")).filter(name => name.endsWith(".sql"));
 const migrationVersions = migrationFiles.map(name => name.split("_")[0]);
@@ -70,6 +72,8 @@ check(timingOptimization.includes("test_attempt_sessions_student_started_idx") &
   timingOptimization.includes("(select auth.uid())") &&
   timingOptimization.includes("(select public.is_active_user())"),
   "Test-session foreign keys and verified-quiz RLS helper calls must be indexed/optimized.");
+check(sessionExpiryMigration.includes("interval '25 hours'") && baseSchema.includes("interval '25 hours'"),
+  "The longest allowed 24-hour test must have enough session lifetime for submission grace.");
 check(teacherBankHardening.includes("revoke all privileges on table public.teacher_question_bank from public, anon, authenticated") &&
   teacherBankHardening.includes("grant all privileges on table public.teacher_question_bank to service_role"),
   "Teacher question bank must be accessible only to trusted server-side functions.");
