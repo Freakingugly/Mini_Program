@@ -3740,7 +3740,7 @@
 
 
     /* ==================== ТЕСТ ЗА КОДОМ ВИКЛАДАЧА ==================== */
-    const customTestFlow = { token:"", submissionId:"", sessionId:"", test:null, answers:[], startedAt:0, timer:null, participantName:"", participantGroup:"" };
+    const customTestFlow = { token:"", submissionId:"", sessionId:"", test:null, answers:[], startedAt:0, timer:null, timeExpired:false, participantName:"", participantGroup:"" };
     function openCustomTestOverlay(){document.getElementById("custom-test-overlay").classList.add("open");document.body.style.overflow="hidden";}
     function closeCustomTestOverlay(){if(customTestFlow.timer)clearInterval(customTestFlow.timer);customTestFlow.timer=null;document.getElementById("custom-test-overlay").classList.remove("open");document.body.style.overflow="";}
     function customTestError(message){document.getElementById("custom-test-error").textContent=message||"";}
@@ -3752,7 +3752,7 @@
         const {data,error}=await supabaseClient.rpc("get_published_test",{p_share_token:token});
         if(error)throw error;
         if(!data||!Array.isArray(data.questions)||!data.questions.length)throw new Error("Тест не знайдено, він не опублікований або доступ заборонений.");
-        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.sessionId="";customTestFlow.startedAt=0;customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);window.medicalCurrentCustomTestId=data.id||null;
+        customTestFlow.token=token;customTestFlow.submissionId=crypto.randomUUID();customTestFlow.sessionId="";customTestFlow.startedAt=0;customTestFlow.timeExpired=false;customTestFlow.test=data;customTestFlow.answers=Array(data.questions.length).fill(null);window.medicalCurrentCustomTestId=data.id||null;
         document.getElementById("custom-test-title").textContent=data.title||"Тест викладача";
         document.getElementById("custom-test-description").textContent=data.description||"Вкажи ім’я перед початком. Результат буде передано викладачу.";
         const auth=window.medicalAuthState||{},signedIn=!isGuestAccessMode()&&auth.status==="authenticated"&&!!auth.user?.id;
@@ -3785,7 +3785,7 @@
         if(error)throw error;
         if(!data?.session?.id||!data?.session?.started_at)throw new Error("Сервер не створив сесію тесту");
         customTestFlow.participantName=name;customTestFlow.participantGroup=group;
-        customTestFlow.sessionId=data.session.id;customTestFlow.startedAt=Date.parse(data.session.started_at);
+        customTestFlow.sessionId=data.session.id;customTestFlow.startedAt=Date.parse(data.session.started_at);customTestFlow.timeExpired=false;
         if(!Number.isFinite(customTestFlow.startedAt))throw new Error("Сервер повернув некоректний час початку");
         customTestFlow.answers=Array(customTestFlow.test.questions.length).fill(null);
         document.getElementById("custom-test-participant").hidden=true;
@@ -3800,7 +3800,19 @@
     function renderCustomTestQuestions(){
       const wrap=document.getElementById("custom-test-questions");wrap.innerHTML="";
       const timer=document.createElement("p");timer.className="custom-test-muted";wrap.appendChild(timer);
-      const update=()=>{timer.textContent="Час проходження: "+formatTime(Math.floor((Date.now()-customTestFlow.startedAt)/1000));};
+      const update=()=>{
+        const elapsed=Math.max(0,Math.floor((Date.now()-customTestFlow.startedAt)/1000));
+        const limit=Number(customTestFlow.test?.time_limit_seconds)||0;
+        if(limit>0){
+          const remaining=Math.max(0,limit-elapsed);
+          timer.textContent=remaining>0?"Залишилось часу: "+formatTime(remaining):"Час вичерпано. Надсилаємо відповіді…";
+          if(remaining===0&&!customTestFlow.timeExpired){
+            customTestFlow.timeExpired=true;
+            const submitButton=wrap.querySelector("button[type=button]");
+            if(submitButton&&!submitButton.disabled)submitButton.click();
+          }
+        }else timer.textContent="Час проходження: "+formatTime(elapsed);
+      };
       if(customTestFlow.timer)clearInterval(customTestFlow.timer);update();customTestFlow.timer=setInterval(update,1000);
       customTestFlow.test.questions.forEach((q,qi)=>{
         const block=document.createElement("div");block.className="custom-question";
