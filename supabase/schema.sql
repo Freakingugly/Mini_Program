@@ -51,6 +51,8 @@ create table if not exists public.test_attempt_sessions (
 );
 create index if not exists test_attempt_sessions_test_started_idx
  on public.test_attempt_sessions(test_id,started_at desc);
+create index if not exists test_attempt_sessions_student_started_idx
+ on public.test_attempt_sessions(student_user_id,started_at desc);
 create table if not exists public.test_attempts (
  id uuid primary key default gen_random_uuid(),
  test_id uuid not null references public.custom_tests(id) on delete cascade,
