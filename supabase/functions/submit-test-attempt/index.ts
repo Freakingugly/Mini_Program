@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
   if (!Array.isArray(questions) || questions.length === 0 || questions.length > 500) {
     return json(422, { error: "Test has no valid questions or exceeds the question limit" });
   }
-  if (test.time_limit_seconds && elapsed > test.time_limit_seconds + 300) {
+  if (test.time_limit_seconds && elapsed > test.time_limit_seconds + 15) {
     return json(422, { error: "Elapsed time exceeds the test limit" });
   }
 
