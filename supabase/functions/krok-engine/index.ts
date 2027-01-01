@@ -177,21 +177,18 @@ Deno.serve(async (req: Request) => {
     }
     if (imageUrl && !/^https?:\/\//i.test(imageUrl)) return json(400, { error: "Image URL must use HTTP or HTTPS" });
 
-    const previousKey = answerKey?.correct_index;
-    const { error: saveKeyError } = await admin.from("krok_question_keys").upsert({
-      question_id: questionId, correct_index: correctIndex, updated_at: new Date().toISOString()
-    }, { onConflict: "question_id" });
-    if (saveKeyError) return json(500, { error: "Could not update correct answer" });
-
-    const { error: saveQuestionError } = await admin.from("krok_questions").update({
-      prompt, options, topic, difficulty, explanation, image_url: imageUrl,
-      is_published: isPublished, updated_at: new Date().toISOString()
-    }).eq("id", questionId);
-    if (saveQuestionError) {
-      if (previousKey === undefined) await admin.from("krok_question_keys").delete().eq("question_id", questionId);
-      else await admin.from("krok_question_keys").update({ correct_index: previousKey }).eq("question_id", questionId);
-      return json(500, { error: "Could not save question changes" });
-    }
+    const { error: saveError } = await admin.rpc("update_krok_question", {
+      p_question_id: questionId,
+      p_prompt: prompt,
+      p_options: options,
+      p_correct_index: correctIndex,
+      p_topic: topic,
+      p_difficulty: difficulty,
+      p_explanation: explanation,
+      p_image_url: imageUrl,
+      p_is_published: isPublished
+    });
+    if (saveError) return json(500, { error: "Could not save question changes" });
     return json(200, { saved: true, question_id: questionId, is_published: isPublished });
   }
 
