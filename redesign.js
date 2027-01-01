@@ -941,7 +941,12 @@
       });
       workspace.dataset.bound="1";
     }
-    showHome();
+    // Initialize the landing view only once. Re-running the enhancer after
+    // navigation must never force the user back to the teacher overview.
+    if(workspace.dataset.initialized!=="1"){
+      workspace.dataset.initialized="1";
+      showHome();
+    }
   };
 
   const init = () => {
