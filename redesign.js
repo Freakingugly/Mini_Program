@@ -193,7 +193,7 @@
     form.append(directionSelect,prompt,topic,difficulty,...optionInputs,correct,explanation,imageUrl,publishLabel,save);
     const importPanel=make("section","ml-panel");
     importPanel.append(make("h2","ml-section-title","Імпорт запитань"));
-    importPanel.append(make("p","ml-note","Підтримуються Word (.docx), Excel (.xlsx, .xls) і PDF. Після розпізнавання перевір запитання та правильні відповіді перед імпортом."));
+    importPanel.append(make("p","ml-note","Word (.docx) і PDF: кожне питання окремо, п’ять варіантів A)–E) та рядок «Правильна відповідь: C». Excel (.xlsx/.xls): стовпці «Питання», «Варіант 1»–«Варіант 5», «Правильна відповідь». Один файл — до 100 запитань. Після розпізнавання обов’язково перевір попередній перегляд."));
     const fileInput=make("input","ml-krok-input");fileInput.type="file";fileInput.accept=".docx,.xlsx,.xls,.pdf,application/pdf";
     const importStatus=make("p","ml-note","Файл ще не вибрано. Для кожного запитання потрібні п’ять варіантів A–E.");
     const importPreview=make("div","ml-krok-import-preview");
