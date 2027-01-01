@@ -708,6 +708,17 @@
         const card=make("div","ml-metric");card.append(make("strong","",v),make("span","",l));card.dataset.table=t;metrics.append(card);
       });
       overview.append(metrics);
+      const chartPanel=make("section","ml-admin-chart-panel");
+      chartPanel.id="ml-admin-chart-panel";
+      chartPanel.append(make("h2","ml-section-title","Стан платформи"),make("p","ml-admin-chart-caption","Огляд основних ресурсів системи"));
+      const chart=make("div","ml-admin-bars");
+      [["Користувачі","profiles"],["Звичайні тести","custom_tests"],["Запитання КРОК","krok_questions"],["Матеріали","library_documents"]].forEach(([label,key])=>{
+        const item=make("div","ml-admin-bar-row");item.dataset.metric=key;
+        const top=make("div","ml-admin-bar-top");top.append(make("span","",label),make("strong","","—"));
+        const track=make("div","ml-admin-bar-track");const fill=make("span","ml-admin-bar-fill");fill.style.width="0%";track.append(fill);
+        item.append(top,track);chart.append(item);
+      });
+      chartPanel.append(chart);overview.append(chartPanel);
       intro.insertAdjacentElement("afterend",overview);
     }
     const cards=screen.querySelectorAll(".admin-panel-card");
@@ -728,7 +739,11 @@
       for(let i=0;i<names.length;i++){
         try{
           const {count,error}=await client.from(names[i]).select("id",{count:"exact",head:true});
-          if(!error&&metrics[i])metrics[i].querySelector("strong").textContent=String(count||0);
+          if(!error&&metrics[i]){
+            const value=Number(count||0);metrics[i].querySelector("strong").textContent=value.toLocaleString("uk-UA");
+            const bar=$("ml-admin-chart-panel")?.querySelector('[data-metric="'+names[i]+'"]');
+            if(bar){bar.querySelector("strong").textContent=value.toLocaleString("uk-UA");bar.querySelector(".ml-admin-bar-fill").style.width=(value?Math.max(4,Math.round(value/Math.max(1,...Array.from(metrics).map(x=>Number(x.querySelector("strong").textContent.replace(/\\s/g,""))||0))*100)):0)+"%";}
+          }
         }catch(_){}
       }
     }
