@@ -223,8 +223,36 @@
         else attempts.forEach(a=>{const line=make("div","ml-subject-row");line.append(make("strong","",a.mode==="exam"?"Імітація іспиту":"Тренування"),make("span","",a.status==="in_progress"?"У процесі":String(a.score)+"% · "+a.correct_count+"/"+a.total_count));content.append(line);});
         return;
       }
-      const message=selectedTab==="mistakes"?"Після перших завершених спроб тут з’являться запитання, на які ти відповів неправильно.":"Тут зберігатимуться запитання КРОК, які ти додаси в обране.";
-      content.append(make("h2","ml-section-title",selectedTab==="mistakes"?"Мої помилки":"Обране"),make("div","ml-chart-empty",message));
+      if(selectedTab==="favorites"){
+        content.append(make("h2","ml-section-title","Обране"));
+        const {data:favs,error:favError}=await client.from("krok_favorites").select("question_id,created_at").order("created_at",{ascending:false}).limit(100);
+        if(favError){content.append(make("div","ml-chart-empty","Не вдалося завантажити обране."));return;}
+        const ids=(favs||[]).map(x=>x.question_id);
+        if(!ids.length){content.append(make("div","ml-chart-empty","Тут будуть запитання, які ти збережеш з банку КРОК."));return;}
+        const {data:qs}=await client.from("krok_questions").select("id,prompt,topic,options").in("id",ids);
+        (qs||[]).forEach(q=>{
+          const card=make("div","ml-krok-review");
+          card.append(make("strong","",q.topic||"Запитання"),make("p","",q.prompt));
+          const remove=make("button","ml-chip","★ Прибрати з обраного");remove.type="button";
+          remove.addEventListener("click",async()=>{const {error}=await client.from("krok_favorites").delete().eq("question_id",q.id);if(!error)card.remove();});
+          card.append(remove);content.append(card);
+        });
+        return;
+      }
+      if(selectedTab==="mistakes"){
+        content.append(make("h2","ml-section-title","Мої помилки"));
+        const {data:attempts,error:attemptError}=await client.from("krok_attempts").select("id").eq("direction_id",direction.id).neq("status","in_progress").order("started_at",{ascending:false}).limit(100);
+        if(attemptError){content.append(make("div","ml-chart-empty","Не вдалося завантажити історію відповідей."));return;}
+        const attemptIds=(attempts||[]).map(x=>x.id);
+        if(!attemptIds.length){content.append(make("div","ml-chart-empty","Після перших спроб тут з’являться запитання для повторення."));return;}
+        const {data:wrong,error:wrongError}=await client.from("krok_attempt_answers").select("question_id,selected_index,created_at").in("attempt_id",attemptIds).eq("is_correct",false).order("created_at",{ascending:false}).limit(100);
+        if(wrongError){content.append(make("div","ml-chart-empty","Не вдалося завантажити помилки."));return;}
+        const unique=[...new Set((wrong||[]).map(x=>x.question_id))];
+        if(!unique.length){content.append(make("div","ml-chart-empty","Чудово! У завершених спробах поки немає помилок."));return;}
+        const {data:qs}=await client.from("krok_questions").select("id,prompt,topic").in("id",unique);
+        (qs||[]).forEach(q=>{const card=make("div","ml-krok-review bad");card.append(make("strong","",q.topic||"Потрібно повторити"),make("p","",q.prompt));content.append(card);});
+        return;
+      }
     };
     drawTab("all");
   };
@@ -266,6 +294,14 @@
     const panel=make("section","ml-panel");
     panel.append(make("div","ml-krok-question-meta","Запитання "+(activeKrokIndex+1)+" із "+attempt.total_count+(question.topic?" · "+question.topic:"")));
     const prompt=make("h2","ml-krok-question",question.prompt);panel.append(prompt);
+    const favorite=make("button","ml-chip","☆ Зберегти запитання");favorite.type="button";
+    favorite.addEventListener("click",async()=>{
+      const client=getKrokClient();if(!client)return;
+      const {error}=await client.from("krok_favorites").insert({question_id:question.id});
+      if(!error||error.code==="23505"){favorite.textContent="★ В обраному";favorite.disabled=true;}
+      else if(typeof showToast==="function")showToast("Не вдалося зберегти запитання.");
+    });
+    panel.append(favorite);
     if(question.image_url){const img=document.createElement("img");img.src=question.image_url;img.alt="Зображення до запитання";img.className="ml-krok-image";panel.append(img);}
     const options=make("div","ml-krok-options");
     (question.options||[]).forEach((option,index)=>{
