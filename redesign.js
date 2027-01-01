@@ -625,6 +625,43 @@
     }
     screen.append(header,metrics,graph,subjectPanel,krokPanel);
   };
+  const renderAdminDashboard = async () => {
+    const screen=$("screen-admin");if(!screen)return;
+    const auth=window.medicalAuthState||{},roles=Array.isArray(auth.roles)?auth.roles:[];
+    if(auth.status!=="authenticated"&&!(auth.isAdmin||roles.includes("admin")||roles.includes("moderator")))return;
+    const intro=screen.querySelector(".admin-panel-intro");
+    if(intro&&!$("ml-admin-overview")){
+      const overview=make("section","ml-admin-overview");overview.id="ml-admin-overview";
+      overview.append(make("span","ml-eyebrow","ПАНЕЛЬ КЕРУВАННЯ"),make("h1","","Адміністрування"),make("p","","Керуйте користувачами, навчальними матеріалами, тестами та системою КРОК."));
+      const metrics=make("div","ml-metrics");
+      [["—","Користувачів","profiles"],["—","Звичайних тестів","custom_tests"],["—","Запитань КРОК","krok_questions"],["—","Документів","library_documents"]].forEach(([v,l,t])=>{
+        const card=make("div","ml-metric");card.append(make("strong","",v),make("span","",l));card.dataset.table=t;metrics.append(card);
+      });
+      overview.append(metrics);
+      intro.insertAdjacentElement("afterend",overview);
+    }
+    const cards=screen.querySelectorAll(".admin-panel-card");
+    if(!screen.querySelector("#btn-admin-krok")){
+      const krok=make("button","admin-panel-card");krok.id="btn-admin-krok";krok.type="button";
+      krok.innerHTML='<span class="admin-panel-card-icon">✚</span><span class="admin-panel-card-copy"><strong>Банки КРОК</strong><small>Чотири напрями, запитання, імпорт і публікація</small></span><span class="admin-panel-card-arrow">›</span>';
+      const stats=make("button","admin-panel-card");stats.id="btn-admin-stats";stats.type="button";
+      stats.innerHTML='<span class="admin-panel-card-icon">▥</span><span class="admin-panel-card-copy"><strong>Аналітика платформи</strong><small>Результати навчання та статистика КРОК</small></span><span class="admin-panel-card-arrow">›</span>';
+      const first=cards.length?cards[cards.length-1]:intro;
+      first.insertAdjacentElement("afterend",krok);krok.insertAdjacentElement("afterend",stats);
+    }
+    const client=getKrokClient();
+    if(client&&$("ml-admin-overview")){
+      const metrics=$("ml-admin-overview").querySelectorAll(".ml-metric");
+      const names=["profiles","custom_tests","krok_questions","library_documents"];
+      for(let i=0;i<names.length;i++){
+        try{
+          const {count,error}=await client.from(names[i]).select("id",{count:"exact",head:true});
+          if(!error&&metrics[i])metrics[i].querySelector("strong").textContent=String(count||0);
+        }catch(_){}
+      }
+    }
+  };
+
   const setupNavigation = () => {
     const nav=document.querySelector(".home-bottom-nav"); if(!nav)return;
     const existing=[
@@ -685,6 +722,11 @@
     addScreen("screen-krok","");
     addScreen("screen-statistics","");
     setupNavigation();setupThemes();
+    document.addEventListener("click",event=>{
+      if(event.target.closest("#btn-open-admin-panel"))setTimeout(renderAdminDashboard,80);
+      if(event.target.closest("#btn-admin-krok"))renderKrokManager();
+      if(event.target.closest("#btn-admin-stats"))show("screen-statistics");
+    });
     renderDashboard();renderLearning();renderKrok();renderStatistics();
     const current=document.body.dataset.currentScreen;
     const hasSharedTest=new URLSearchParams(location.search).has("test")||new URLSearchParams(location.search).has("share");
