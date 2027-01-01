@@ -21,7 +21,7 @@ Guest request:
 
 Signed-in request uses the same body with optional guest fields omitted and an Authorization Bearer user access token.
 
-The function validates the test's publication/moderation state, the allowed audience, and active account status. It returns a random `session.id` and server-generated `started_at`. Sessions expire after 24 hours. Browser roles have no direct access to `test_attempt_sessions`.
+The function validates the test's publication/moderation state, the allowed audience, and active account status. It returns a random `session.id` and server-generated `started_at`. Sessions expire after 25 hours so a test with the maximum 24-hour limit still has time to submit within the server grace period. Browser roles have no direct access to `test_attempt_sessions`.
 
 Deploy:
 ```sh
