@@ -746,6 +746,12 @@
           }
         }catch(_){}
       }
+      const values=Array.from(metrics).map(metric=>Number(metric.querySelector("strong").textContent.replace(/\\s/g,""))||0);
+      const maxValue=Math.max(1,...values);
+      $("ml-admin-chart-panel")?.querySelectorAll(".ml-admin-bar-row").forEach(bar=>{
+        const index=names.indexOf(bar.dataset.metric),value=values[index]||0;
+        bar.querySelector(".ml-admin-bar-fill").style.width=(value?Math.max(4,Math.round(value/maxValue*100)):0)+"%";
+      });
     }
   };
 
