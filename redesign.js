@@ -957,7 +957,7 @@
       }
     };
     attachTeacherEnhancer();
-    const teacherObserver=new MutationObserver(()=>{attachTeacherEnhancer();if(document.body.dataset.currentScreen==="screen-teacher")enhanceTeacherWorkspace();});
+    const teacherObserver=new MutationObserver(()=>{attachTeacherEnhancer();if(document.body.dataset.currentScreen==="screen-teacher"&&!document.querySelector("#teacher-dashboard .ml-teacher-workspace"))enhanceTeacherWorkspace();});
     teacherObserver.observe(document.body,{childList:true,subtree:true});
     document.addEventListener("click",event=>{
       const trigger=event.target.closest('button,a,[role="button"]');
