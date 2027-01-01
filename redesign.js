@@ -828,6 +828,8 @@
   };
 
   const enhanceTeacherWorkspace = () => {
+    // Do not touch the teacher DOM while another screen is active.
+    if(document.body.dataset.currentScreen!=="screen-teacher")return;
     const screen=$("screen-teacher"), dashboard=$("teacher-dashboard"), host=dashboard?.querySelector(".teacher-screen")||dashboard;
     if(!screen||!dashboard||!host)return;
     let workspace=host.querySelector(".ml-teacher-workspace");
@@ -949,27 +951,29 @@
     addScreen("screen-krok","");
     addScreen("screen-statistics","");
     setupNavigation();setupThemes();
+    // The teacher screen is enhanced only after its native opener has switched screens.
+    // Avoid a document-wide MutationObserver: it was re-running teacher initialization
+    // during unrelated navigation and DOM updates.
     const attachTeacherEnhancer=()=>{
       const originalTeacherOpen=window.medicalOpenTeacherScreen;
       if(typeof originalTeacherOpen==="function"&&!originalTeacherOpen.__mlEnhanced){
-        const wrapped=function(){const result=originalTeacherOpen.apply(this,arguments);[80,220,500].forEach(ms=>setTimeout(enhanceTeacherWorkspace,ms));return result;};
-        wrapped.__mlEnhanced=true;window.medicalOpenTeacherScreen=wrapped;
+        const wrapped=function(){
+          const result=originalTeacherOpen.apply(this,arguments);
+          [120,360].forEach(ms=>setTimeout(enhanceTeacherWorkspace,ms));
+          return result;
+        };
+        wrapped.__mlEnhanced=true;
+        window.medicalOpenTeacherScreen=wrapped;
       }
     };
     attachTeacherEnhancer();
-    const teacherObserver=new MutationObserver(()=>{attachTeacherEnhancer();if(document.body.dataset.currentScreen==="screen-teacher"&&!document.querySelector("#teacher-dashboard .ml-teacher-workspace"))enhanceTeacherWorkspace();});
-    teacherObserver.observe(document.body,{childList:true,subtree:true});
-    document.addEventListener("click",event=>{
-      const trigger=event.target.closest('button,a,[role="button"]');
-      if(trigger&&/кабінет викладача|кабинет преподавателя|кабінет викладач|teacher/i.test((trigger.innerText||trigger.getAttribute("aria-label")||"").trim())){
-        [100,300,650].forEach(ms=>setTimeout(enhanceTeacherWorkspace,ms));
-      }
-    });
     document.addEventListener("click",event=>{
       if(event.target.closest("#btn-open-admin-panel"))setTimeout(renderAdminDashboard,80);
       if(event.target.closest("#btn-admin-krok"))renderKrokManager();
       if(event.target.closest("#btn-admin-stats"))show("screen-statistics");
-      if(event.target.closest("#btn-admin-teachers")&&typeof window.medicalOpenTeacherScreen==="function"){window.medicalOpenTeacherScreen();setTimeout(enhanceTeacherWorkspace,120);}
+      if(event.target.closest("#btn-admin-teachers")&&typeof window.medicalOpenTeacherScreen==="function"){
+        window.medicalOpenTeacherScreen();
+      }
     });
     renderDashboard();renderLearning();renderKrok();renderStatistics();
     const current=document.body.dataset.currentScreen;
