@@ -209,17 +209,17 @@
     const parseTextQuestions=(raw)=>{
       const lines=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean),out=[];
       let current=null;
-      const flush=()=>{if(current){if(current.prompt&&current.options.length===5)out.push(current);current=null;}};
+      const flush=()=>{if(current){if(current.prompt&&current.options.length>=2)out.push(current);current=null;}};
       for(const line of lines){
         const ans=line.match(/^(?:правильн(?:а|ий)\s+відповідь|відповідь|answer|ключ)\s*[:：-]\s*([А-ДA-E1-5])/i);
         if(ans&&current){const v=ans[1].toUpperCase();current.correct_index=/^[1-5]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4}[v]??-1);continue;}
-        const opt=line.match(/^(?:([А-ДA-E])|([1-5]))[).:\-]\s*(.+)$/i);
+        const opt=line.match(/^(?:([А-ДA-H])|([1-8]))[).:\-]\s*(.+)$/i);
         if(opt&&current){current.options.push(opt[3].trim());continue;}
         const numbered=line.match(/^(?:питання\s*)?\d+[).:\-]\s*(.+)$/i);
         if(numbered){flush();current={prompt:numbered[1],options:[],correct_index:-1};continue;}
         if(!current){current={prompt:line,options:[],correct_index:-1};continue;}
         if(!current.options.length)current.prompt+=" "+line;
-        else if(current.options.length<5)current.options.push(line);
+        else if(current.options.length<8)current.options.push(line);
       }
       flush();return out;
     };
