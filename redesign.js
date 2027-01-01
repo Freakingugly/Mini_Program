@@ -226,7 +226,7 @@
       if(qi<0||oi.some(x=>x<0)||ci<0)throw new Error("У таблиці потрібні стовпці: Питання, Варіант 1–5, Правильна відповідь.");
       return rows.slice(1).filter(r=>r[qi]).map(r=>{
         const options=oi.map(i=>String(r[i]||"").trim()),v=String(r[ci]||"").trim().toUpperCase();
-        const idx=/^[1-4]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4}[v]??options.findIndex(x=>norm(x)===norm(v)));
+        const idx=/^[1-8]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7}[v]??options.findIndex(x=>norm(x)===norm(v)));
         return {prompt:r[qi],options,correct_index:idx};
       });
     };
