@@ -428,7 +428,13 @@
         if(error){content.append(make("div","ml-chart-empty","Не вдалося завантажити історію спроб."));return;}
         content.append(make("h2","ml-section-title","Мої спроби"));
         if(!attempts||!attempts.length)content.append(make("div","ml-chart-empty","Тут з’являться твої завершені тренування та іспити."));
-        else attempts.forEach(a=>{const line=make("div","ml-subject-row");line.append(make("strong","",a.mode==="exam"?"Імітація іспиту":"Тренування"),make("span","",a.status==="in_progress"?"У процесі":String(a.score)+"% · "+a.correct_count+"/"+a.total_count));content.append(line);});
+        else attempts.forEach(a=>{
+          const line=make("div","ml-subject-row");
+          const title=make("strong","",a.mode==="exam"?"Імітація іспиту":"Тренування");
+          const summary=make("span","",a.status==="in_progress"?"У процесі":String(a.score)+"% · "+a.correct_count+"/"+a.total_count);
+          const review=make("button","ml-chip","Розбір");review.type="button";review.addEventListener("click",async()=>{try{const data=await invokeKrok({action:"finish",attempt_id:a.id});renderKrokResult(data.result);}catch(error){if(typeof showToast==="function")showToast(error.message);}});
+          line.append(title,summary,review);content.append(line);
+        });
         return;
       }
       if(selectedTab==="favorites"){
@@ -644,10 +650,12 @@
     if(!screen.querySelector("#btn-admin-krok")){
       const krok=make("button","admin-panel-card");krok.id="btn-admin-krok";krok.type="button";
       krok.innerHTML='<span class="admin-panel-card-icon">✚</span><span class="admin-panel-card-copy"><strong>Банки КРОК</strong><small>Чотири напрями, запитання, імпорт і публікація</small></span><span class="admin-panel-card-arrow">›</span>';
+      const teachers=make("button","admin-panel-card");teachers.id="btn-admin-teachers";teachers.type="button";
+      teachers.innerHTML='<span class="admin-panel-card-icon">🎓</span><span class="admin-panel-card-copy"><strong>Викладачі та заявки</strong><small>Перегляд викладацького кабінету й заявок</small></span><span class="admin-panel-card-arrow">›</span>';
       const stats=make("button","admin-panel-card");stats.id="btn-admin-stats";stats.type="button";
       stats.innerHTML='<span class="admin-panel-card-icon">▥</span><span class="admin-panel-card-copy"><strong>Аналітика платформи</strong><small>Результати навчання та статистика КРОК</small></span><span class="admin-panel-card-arrow">›</span>';
       const first=cards.length?cards[cards.length-1]:intro;
-      first.insertAdjacentElement("afterend",krok);krok.insertAdjacentElement("afterend",stats);
+      first.insertAdjacentElement("afterend",krok);krok.insertAdjacentElement("afterend",teachers);teachers.insertAdjacentElement("afterend",stats);
     }
     const client=getKrokClient();
     if(client&&$("ml-admin-overview")){
@@ -726,6 +734,7 @@
       if(event.target.closest("#btn-open-admin-panel"))setTimeout(renderAdminDashboard,80);
       if(event.target.closest("#btn-admin-krok"))renderKrokManager();
       if(event.target.closest("#btn-admin-stats"))show("screen-statistics");
+      if(event.target.closest("#btn-admin-teachers")&&typeof window.medicalOpenTeacherScreen==="function")window.medicalOpenTeacherScreen();
     });
     renderDashboard();renderLearning();renderKrok();renderStatistics();
     const current=document.body.dataset.currentScreen;
