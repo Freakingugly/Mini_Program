@@ -137,6 +137,8 @@
     const grid=make("div","ml-actions-grid ml-direction-grid");
     const loading=make("div","ml-chart-empty","Завантажую напрями та доступні запитання…");
     screen.append(header,loading,grid);
+    const auth=window.medicalAuthState||{},roles=Array.isArray(auth.roles)?auth.roles:[];
+    if(auth.status==="authenticated"&&(auth.isAdmin||roles.includes("admin")||roles.includes("teacher"))){const manage=make("button","ml-krok-primary","Керування банками КРОК");manage.type="button";manage.addEventListener("click",renderKrokManager);screen.insertBefore(manage,loading);}
     const client=getKrokClient();
     if(!client){loading.textContent="Увійди через Telegram, щоб завантажити банки КРОК. Перегляд напрямів буде доступний після авторизації.";return;}
     const {data:directions,error}=await client.from("krok_directions").select("id,title,subtitle,description,sort_order").eq("is_active",true).order("sort_order");
@@ -151,6 +153,84 @@
       grid.append(card);
     }
     if(!directions||!directions.length)screen.append(make("div","ml-chart-empty","Напрями КРОК ще не налаштовані."));
+  };
+
+  const renderKrokManager = async () => {
+    let screen=$("screen-krok-manager");
+    if(!screen)screen=addScreen("screen-krok-manager","");
+    screen.innerHTML="";show("screen-krok-manager");
+    const client=getKrokClient(),auth=window.medicalAuthState||{};
+    if(!client||auth.status!=="authenticated"){screen.append(make("div","ml-chart-empty","Потрібна авторизація викладача або адміністратора."));return;}
+    const header=make("header","ml-page-header"),copy=make("div","");
+    copy.append(make("h1","","Керування банками КРОК"),make("p","","Створення, перевірка та публікація запитань."));
+    const back=make("button","ml-chip","← До КРОК");back.type="button";back.addEventListener("click",()=>show("screen-krok"));
+    header.append(copy,back);screen.append(header);
+    const directions=["krok1","krok2","krok_m","krok_v"];
+    const directionSelect=make("select","ml-krok-select");
+    const labels={krok1:"КРОК 1",krok2:"КРОК 2",krok_m:"КРОК М",krok_v:"КРОК В"};
+    directions.forEach(id=>{const o=make("option","",labels[id]);o.value=id;directionSelect.append(o);});
+    const form=make("section","ml-panel");
+    form.append(make("h2","ml-section-title","Нове запитання"));
+    const prompt=make("textarea","ml-krok-input");prompt.placeholder="Текст запитання";prompt.rows=4;
+    const topic=make("input","ml-krok-input");topic.placeholder="Тема / розділ";
+    const difficulty=make("select","ml-krok-select");
+    [["easy","Легке"],["medium","Середнє"],["hard","Складне"]].forEach(([v,l])=>{const o=make("option","",l);o.value=v;difficulty.append(o);});
+    const optionInputs=[];
+    for(let i=0;i<4;i++){const input=make("input","ml-krok-input");input.placeholder="Варіант "+String.fromCharCode(65+i);optionInputs.push(input);}
+    const correct=make("select","ml-krok-select");
+    ["A","B","C","D"].forEach((v,i)=>{const o=make("option","", "Правильна відповідь: "+v);o.value=String(i);correct.append(o);});
+    const explanation=make("textarea","ml-krok-input");explanation.placeholder="Пояснення до правильної відповіді";explanation.rows=3;
+    const imageUrl=make("input","ml-krok-input");imageUrl.placeholder="Посилання на зображення (необов’язково)";
+    const publishLabel=make("label","ml-krok-publish");const publish=make("input","");publish.type="checkbox";publishLabel.append(publish,make("span","","Опублікувати одразу після збереження"));
+    const save=make("button","ml-krok-primary","Зберегти запитання");save.type="button";
+    form.append(directionSelect,prompt,topic,difficulty,...optionInputs,correct,explanation,imageUrl,publishLabel,save);
+    const listPanel=make("section","ml-panel");listPanel.append(make("h2","ml-section-title","Запитання в банку"));
+    const refreshList=async()=>{
+      listPanel.innerHTML="";listPanel.append(make("h2","ml-section-title","Запитання в банку"));
+      const {data:questions,error}=await client.from("krok_questions").select("id,direction_id,prompt,topic,is_published,created_at,created_by").eq("direction_id",directionSelect.value).order("created_at",{ascending:false}).limit(100);
+      if(error){listPanel.append(make("div","ml-chart-empty","Не вдалося завантажити список запитань."));return;}
+      if(!questions||!questions.length){listPanel.append(make("div","ml-chart-empty","У цьому банку ще немає запитань."));return;}
+      questions.forEach(q=>{
+        const row=make("div","ml-krok-review");
+        row.append(make("strong","",q.is_published?"Опубліковано":"Чернетка"),make("p","",q.prompt),make("span","ml-note",q.topic||"Без теми"));
+        const actions=make("div","ml-krok-controls");
+        const toggle=make("button","ml-chip",q.is_published?"Зняти з публікації":"Опублікувати");toggle.type="button";
+        toggle.addEventListener("click",async()=>{const {error}=await client.from("krok_questions").update({is_published:!q.is_published,updated_at:new Date().toISOString()}).eq("id",q.id);if(error){if(typeof showToast==="function")showToast("Не вдалося змінити публікацію.");}else refreshList();});
+        const remove=make("button","ml-chip","Видалити");remove.type="button";
+        remove.addEventListener("click",async()=>{if(!confirm("Видалити це запитання?"))return;const {error}=await client.from("krok_questions").delete().eq("id",q.id);if(error){if(typeof showToast==="function")showToast("Не вдалося видалити запитання.");}else refreshList();});
+        actions.append(toggle,remove);row.append(actions);listPanel.append(row);
+      });
+    };
+    directionSelect.addEventListener("change",refreshList);
+    save.addEventListener("click",async()=>{
+      const options=optionInputs.map(x=>x.value.trim()).filter(Boolean);
+      if(prompt.value.trim().length<3||options.length<2){if(typeof showToast==="function")showToast("Додай текст запитання та щонайменше два варіанти відповіді.");return;}
+      if(Number(correct.value)>=options.length){if(typeof showToast==="function")showToast("Обраний правильний варіант не заповнений.");return;}
+      const userId=auth.user&&auth.user.id;
+      if(!userId){if(typeof showToast==="function")showToast("Не вдалося визначити користувача.");return;}
+      save.disabled=true;save.textContent="Зберігаю…";
+      const {data:question,error}=await client.from("krok_questions").insert({
+        direction_id:directionSelect.value,prompt:prompt.value.trim(),options,topic:topic.value.trim(),
+        difficulty:difficulty.value,explanation:explanation.value.trim(),image_url:imageUrl.value.trim()||null,
+        is_published:false,created_by:userId
+      }).select("id").single();
+      if(error||!question){save.disabled=false;save.textContent="Зберегти запитання";if(typeof showToast==="function")showToast("Не вдалося зберегти запитання. Перевір права доступу.");return;}
+      const {error:keyError}=await client.from("krok_question_keys").insert({question_id:question.id,correct_index:Number(correct.value)});
+      if(keyError){
+        await client.from("krok_questions").delete().eq("id",question.id);
+        save.disabled=false;save.textContent="Зберегти запитання";if(typeof showToast==="function")showToast("Не вдалося зберегти правильну відповідь. Запитання скасовано.");return;
+      }
+      if(publish.checked){
+        const {error:publishError}=await client.from("krok_questions").update({is_published:true}).eq("id",question.id);
+        if(publishError&&typeof showToast==="function")showToast("Запитання збережено як чернетку: не вдалося опублікувати.");
+      }
+      prompt.value="";topic.value="";optionInputs.forEach(x=>x.value="");explanation.value="";imageUrl.value="";publish.checked=false;
+      save.disabled=false;save.textContent="Зберегти запитання";
+      if(typeof showToast==="function")showToast("Запитання збережено.");
+      refreshList();
+    });
+    screen.append(form,listPanel);
+    await refreshList();
   };
 
   const openKrokDirection = async (direction) => {
