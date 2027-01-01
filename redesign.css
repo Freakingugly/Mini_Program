@@ -256,3 +256,31 @@ body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
   #screen-profile .profile-avatar { width:56px; height:56px; border-radius:18px; }
   #screen-profile .theme-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+#screen-admin { gap:16px; padding-bottom:112px !important; }
+#screen-admin .admin-panel-intro { margin:0; padding:17px 18px; border-radius:20px; background:var(--ml-surface); border-color:var(--ml-border); color:var(--ml-muted); box-shadow:var(--ml-shadow); line-height:1.6; }
+#screen-admin .admin-panel-card { margin:0; min-height:78px; border-radius:19px; border-color:var(--ml-border); background:var(--ml-surface); color:var(--ml-text); box-shadow:var(--ml-shadow); transition:transform .18s ease,border-color .18s ease; }
+#screen-admin .admin-panel-card:active { transform:scale(.985); }
+#screen-admin .admin-panel-card-icon { border-radius:15px; background:var(--ml-surface-soft); color:var(--ml-primary); }
+#screen-admin .admin-panel-card-copy strong { color:var(--ml-text); font-size:13px; }
+#screen-admin .admin-panel-card-copy small { color:var(--ml-muted); font-size:11px; }
+#screen-admin .admin-panel-card-arrow { color:var(--ml-primary); }
+#screen-admin .ml-admin-overview { display:grid; gap:15px; padding:20px; border-radius:25px; background:linear-gradient(135deg,var(--ml-surface),var(--ml-surface-soft)); border:1px solid var(--ml-border); box-shadow:var(--ml-shadow); }
+#screen-admin .ml-admin-overview h1 { margin:0; color:var(--ml-text); font-size:26px; letter-spacing:-.7px; }
+#screen-admin .ml-admin-overview > p { margin:0; color:var(--ml-muted); font-size:12px; line-height:1.55; }
+#screen-admin .ml-admin-overview .ml-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+#screen-admin .ml-admin-overview .ml-metric { min-width:0; padding:14px; border-radius:17px; background:var(--ml-surface); border:1px solid var(--ml-border); box-shadow:none; }
+#screen-admin .ml-admin-overview .ml-metric strong { font-size:24px; }
+#screen-admin .ml-admin-overview .ml-metric span { font-size:10px; }
+#screen-admin .ml-admin-chart-panel { padding-top:5px; }
+#screen-admin .ml-admin-chart-caption { margin:5px 0 14px; color:var(--ml-muted); font-size:11px; }
+#screen-admin .ml-admin-bars { display:grid; gap:13px; }
+#screen-admin .ml-admin-bar-row { display:grid; gap:6px; }
+#screen-admin .ml-admin-bar-top { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--ml-muted); font-size:11px; }
+#screen-admin .ml-admin-bar-top strong { color:var(--ml-text); font-variant-numeric:tabular-nums; }
+#screen-admin .ml-admin-bar-track { height:8px; overflow:hidden; border-radius:20px; background:var(--ml-border); }
+#screen-admin .ml-admin-bar-fill { display:block; height:100%; border-radius:20px; background:linear-gradient(90deg,var(--ml-primary),var(--ml-accent)); transition:width .45s ease; }
+@media(min-width:760px) {
+ #screen-admin .ml-admin-overview .ml-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
+ #screen-admin .admin-panel-card { max-width:100%; }
+}
