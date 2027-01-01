@@ -33,6 +33,7 @@ const krokFavoritesMigration = read("supabase/migrations/20270101191539_add_krok
 const krokKeysMigration = read("supabase/migrations/20270101191643_restrict_krok_answer_key_access.sql");
 const krokGrantsMigration = read("supabase/migrations/20270101192015_tighten_krok_table_grants.sql");
 const krokExposureMigration = read("supabase/migrations/20270101192523_hide_krok_explanations_from_public_api.sql");
+const krokAtomicMigration = read("supabase/migrations/20270101192939_add_atomic_krok_question_update.sql");
 const krokFunction = read("supabase/functions/krok-engine/index.ts");
 const redesignJs = read("redesign.js");
 
@@ -118,6 +119,7 @@ check(krokGrantsMigration.includes("from public, anon, authenticated") && krokGr
 check(krokFunction.includes('auth.getUser(bearer)') && ['start','resume','answer','finish','get_question_for_edit','update_question'].every(action => krokFunction.includes('payload.action === "' + action + '"')), "KROK attempts use authenticated server-side start, resume, answer and finish actions.");
 check(krokFunction.includes('from("krok_question_keys")') && krokFunction.includes("correct_index") && krokFunction.includes("completed_at"), "KROK grading reads protected answer keys and stores server-calculated results.");
 check(krokFunction.includes("question.created_by !== userId") && krokFunction.includes("user_roles"), "KROK question editing is restricted to the owning teacher or an administrator.");
+check(krokFunction.includes('admin.rpc("update_krok_question"') && krokAtomicMigration.includes("grant execute on function public.update_krok_question") && krokAtomicMigration.includes("from public, anon, authenticated"), "KROK question edits update the prompt and answer key atomically through a server-only RPC.");
 check(config.includes("[functions.krok-engine]\nverify_jwt = true") && deploy.includes("supabase functions deploy krok-engine --project-ref ispgwamqnlkqlnjpxtuo --yes"), "KROK engine JWT verification and deployment are configured.");
 check(!redesignJs.includes('from("krok_question_keys").select') && redesignJs.includes('from("krok_question_keys").insert') && redesignJs.includes('functions.invoke("krok-engine"'), "Browser KROK UI submits staff-authored keys through RLS and uses the server engine without reading answer-key rows.");
 check(redesignJs.includes("extractPdfText") && redesignJs.includes("mammoth") && redesignJs.includes("XLSX.read"), "KROK manager supports Word, Excel and PDF imports.");
