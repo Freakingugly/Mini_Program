@@ -115,8 +115,9 @@ check(krokExposureMigration.includes("revoke select on table public.krok_questio
   !/grant select\s*\([\s\S]*?explanation/i.test(krokExposureMigration),
   "Public KROK question access excludes explanations and answer keys.");
 check(krokGrantsMigration.includes("from public, anon, authenticated") && krokGrantsMigration.includes("to service_role"), "KROK table grants explicitly remove public access and preserve server access.");
-check(krokFunction.includes('auth.getUser(bearer)') && ['start','resume','answer','finish'].every(action => krokFunction.includes('payload.action === "' + action + '"')), "KROK attempts use authenticated server-side start, resume, answer and finish actions.");
+check(krokFunction.includes('auth.getUser(bearer)') && ['start','resume','answer','finish','get_question_for_edit','update_question'].every(action => krokFunction.includes('payload.action === "' + action + '"')), "KROK attempts use authenticated server-side start, resume, answer and finish actions.");
 check(krokFunction.includes('from("krok_question_keys")') && krokFunction.includes("correct_index") && krokFunction.includes("completed_at"), "KROK grading reads protected answer keys and stores server-calculated results.");
+check(krokFunction.includes("question.created_by !== userId") && krokFunction.includes("user_roles"), "KROK question editing is restricted to the owning teacher or an administrator.");
 check(config.includes("[functions.krok-engine]\nverify_jwt = true") && deploy.includes("supabase functions deploy krok-engine --project-ref ispgwamqnlkqlnjpxtuo --yes"), "KROK engine JWT verification and deployment are configured.");
 check(!redesignJs.includes('from("krok_question_keys").select') && redesignJs.includes('from("krok_question_keys").insert') && redesignJs.includes('functions.invoke("krok-engine"'), "Browser KROK UI submits staff-authored keys through RLS and uses the server engine without reading answer-key rows.");
 check(redesignJs.includes("extractPdfText") && redesignJs.includes("mammoth") && redesignJs.includes("XLSX.read"), "KROK manager supports Word, Excel and PDF imports.");
