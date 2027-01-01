@@ -70,6 +70,12 @@ Deno.serve(async(req:Request)=>{ try {
   const id=String(body.test_id||"");
   if(!/^[0-9a-f-]{36}$/i.test(id))return reply(400,{error:"A valid test_id is required"});
   if(typeof body.is_published!=="boolean")return reply(400,{error:"is_published must be boolean"});
+  const {data:publishTarget,error:publishLookupError}=await db.from("custom_tests")
+   .select("moderation_status").eq("id",id).eq("owner_id",uid).maybeSingle();
+  if(publishLookupError)return reply(500,{error:"Could not verify test moderation status"});
+  if(!publishTarget)return reply(404,{error:"Test not found"});
+  if(body.is_published&&publishTarget.moderation_status!=="active")
+   return reply(403,{error:"This test is restricted by moderation and cannot be published"});
   const userDb=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+jwt}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error}=await userDb.rpc("publish_custom_test",{p_test_id:id,p_is_published:body.is_published});
   if(error){
