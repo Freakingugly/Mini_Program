@@ -96,6 +96,10 @@
       makeAction("▥","Моя статистика","Результати, прогрес і складні теми",()=>show("screen-statistics")),
       makeAction("◉","Профіль","Налаштування та досягнення",()=>{if(typeof openProfile==="function")openProfile();else show("screen-profile");})
     );
+    const auth=window.medicalAuthState||{},roles=Array.isArray(auth.roles)?auth.roles:[];
+    if(auth.status==="authenticated"&&(roles.includes("teacher")||roles.includes("admin")||auth.isAdmin)){
+      actions.append(makeAction("🎓","Кабінет викладача","Мої тести, результати студентів та імпорт",()=>{if(typeof window.medicalOpenTeacherScreen==="function")window.medicalOpenTeacherScreen();else $("btn-nav-teacher")?.click();}));
+    }
     quick.append(actions);
     screen.append(hero,metrics,graph,quick);
   };
