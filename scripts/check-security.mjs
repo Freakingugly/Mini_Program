@@ -108,13 +108,6 @@ check(config.includes("[functions.start-test-attempt]\nverify_jwt = false") &&
   deploy.includes("functions deploy start-test-attempt --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes"),
   "The guest-compatible start-session function must be configured and deployed.");
 
-let failed = false;
-for (const item of checks) {
-  if (item.condition) console.log("PASS", item.message);
-  else { console.error("FAIL", item.message); failed = true; }
-}
-if (failed) process.exit(1);
-
 check(["krok1","krok2","krok_m","krok_v"].every(id => krokMigration.includes("'" + id + "'")), "KROK question banks are separated into four independent directions.");
 check(["krok_directions","krok_questions","krok_question_keys","krok_attempts","krok_attempt_answers"].every(table => krokMigration.includes("alter table public." + table + " enable row level security")), "Every KROK core table enables row-level security.");
 check(krokKeysMigration.includes("q.created_by = (select auth.uid())") && krokKeysMigration.includes("has_role('admin'::text)"), "KROK answer keys are limited to their teacher-owner and admins.");
@@ -128,5 +121,13 @@ check(config.includes("[functions.krok-engine]\nverify_jwt = true") && deploy.in
 check(!redesignJs.includes('from("krok_question_keys")') && redesignJs.includes('functions.invoke("krok-engine"'), "Browser KROK UI calls the server engine and never reads answer-key rows directly.");
 check(redesignJs.includes("extractPdfText") && redesignJs.includes("mammoth") && redesignJs.includes("XLSX.read"), "KROK manager supports Word, Excel and PDF imports.");
 check(redesignJs.includes('String.fromCharCode(65+i)') && redesignJs.includes('for(let i=0;i<5;i++)'), "KROK authoring supports the standard five-option question format.");
+
+
+let failed = false;
+for (const item of checks) {
+  if (item.condition) console.log("PASS", item.message);
+  else { console.error("FAIL", item.message); failed = true; }
+}
+if (failed) process.exit(1);
 
 console.log("Security regression checks passed:", checks.length);
