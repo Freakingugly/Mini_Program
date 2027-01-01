@@ -35,7 +35,7 @@ const redesignSource = fs.existsSync(redesignScript) ? fs.readFileSync(redesignS
 if (!redesignSource.includes("q.options.length!==5") ||
     !redesignSource.includes("q.correct_index>=5") ||
     !redesignSource.includes("questions.length>100") ||
-    !redesignSource.includes("Варіант 1–5") || !redesignSource.includes('const ti=find(["тема","topic"])') || !redesignSource.includes('topic:q.topic||"Імпорт"')) {
+    !redesignSource.includes("Варіант 1–5") || !redesignSource.includes('ti=find(["тема","topic"])') || !redesignSource.includes('topic:q.topic||"Імпорт"')) {
   fail("KROK import must reject questions that do not match the five-option editor and keep batches bounded.");
 } else pass("KROK import validates exactly five options and caps each batch at 100 questions.");
 if (!fs.existsSync(redesignScript) || !html.includes('src="./redesign.js')) {
