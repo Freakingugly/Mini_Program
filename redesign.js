@@ -522,6 +522,7 @@
       const b=make("button","ml-krok-option");b.type="button";b.textContent=String.fromCharCode(65+index)+". "+option;
       if(activeKrokAnswers[question.id]===index)b.classList.add("selected");
       if(activeKrokAnswers[question.id]&&activeKrokAnswers[question.id].feedback){
+        b.disabled=true;
         const fb=activeKrokAnswers[question.id].feedback;
         if(index===fb.correct_index)b.classList.add("correct");
         else if(index===activeKrokAnswers[question.id].selected_index&&!fb.is_correct)b.classList.add("incorrect");
