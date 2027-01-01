@@ -28,9 +28,7 @@ Deno.serve(async (req: Request) => {
     share_token?: string;
     submission_id?: string;
     answers?: Array<{ question_index?: number; selected_index?: number | null }>;
-    elapsed_seconds?: number;
-    guest_name?: string;
-    guest_group?: string;
+    attempt_session_id?: string;
   };
   try {
     payload = await req.json();
@@ -49,9 +47,9 @@ Deno.serve(async (req: Request) => {
   if (payload.answers.length > 500) {
     return json(413, { error: "Too many answers in one submission" });
   }
-  const elapsed = payload.elapsed_seconds;
-  if (!Number.isInteger(elapsed) || elapsed! < 0 || elapsed! > 86400) {
-    return json(400, { error: "elapsed_seconds must be an integer from 0 to 86400" });
+  const attemptSessionId = payload.attempt_session_id?.trim();
+  if (!attemptSessionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptSessionId)) {
+    return json(400, { error: "A valid server-issued attempt_session_id is required" });
   }
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -89,11 +87,40 @@ Deno.serve(async (req: Request) => {
   if (studentUserId && !test.allow_account) return json(403, { error: "Accounts are not allowed for this test" });
   if (!studentUserId && !test.allow_guest) return json(403, { error: "Guest attempts are not allowed for this test" });
 
+  // Idempotent retries return the result already created for this server-issued session.
+  const { data: priorAttempt, error: priorError } = await admin
+    .from("test_attempts")
+    .select("id, score_percent, correct_count, total_count, elapsed_seconds, submitted_at")
+    .eq("test_id", test.id)
+    .eq("attempt_session_id", attemptSessionId)
+    .maybeSingle();
+  if (priorError) return json(500, { error: "Could not verify previous submission" });
+  if (priorAttempt) return json(200, { attempt: priorAttempt, duplicate: true });
+
+  const { data: attemptSession, error: sessionError } = await admin
+    .from("test_attempt_sessions")
+    .select("id, test_id, student_user_id, guest_name, guest_group, started_at, expires_at")
+    .eq("id", attemptSessionId)
+    .eq("test_id", test.id)
+    .maybeSingle();
+  if (sessionError) return json(500, { error: "Could not verify test session" });
+  if (!attemptSession) return json(403, { error: "Test session is invalid" });
+  if (attemptSession.student_user_id !== studentUserId) {
+    return json(403, { error: "Test session belongs to a different participant" });
+  }
+  const startedAtMs = Date.parse(attemptSession.started_at);
+  const expiresAtMs = Date.parse(attemptSession.expires_at);
+  const elapsed = Math.floor((Date.now() - startedAtMs) / 1000);
+  if (!Number.isFinite(startedAtMs) || !Number.isFinite(expiresAtMs) || elapsed < 0) {
+    return json(422, { error: "Test session timestamps are invalid" });
+  }
+  if (Date.now() > expiresAtMs) return json(410, { error: "Test session expired. Start the test again." });
+
   const questions = test.questions;
   if (!Array.isArray(questions) || questions.length === 0 || questions.length > 500) {
     return json(422, { error: "Test has no valid questions or exceeds the question limit" });
   }
-  if (test.time_limit_seconds && elapsed! > test.time_limit_seconds + 300) {
+  if (test.time_limit_seconds && elapsed > test.time_limit_seconds + 300) {
     return json(422, { error: "Elapsed time exceeds the test limit" });
   }
 
@@ -125,30 +152,16 @@ Deno.serve(async (req: Request) => {
 
   const total = questions.length;
   const score = Number(((correct / total) * 100).toFixed(2));
-  const guestName = payload.guest_name?.trim() ?? "";
-  const guestGroup = payload.guest_group?.trim() ?? "";
-  if (!studentUserId && (!guestName || guestName.length > 120 || guestGroup.length > 120)) {
-    return json(400, { error: "Guest name is required and fields must be 120 characters or fewer" });
-  }
-
-  // A retry with the same client UUID returns the original result instead of
-  // creating a second teacher-visible attempt.
-  if (submissionId) {
-    const { data: existingAttempt, error: existingError } = await admin
-      .from("test_attempts")
-      .select("id, score_percent, correct_count, total_count, elapsed_seconds, submitted_at")
-      .eq("test_id", test.id)
-      .eq("submission_id", submissionId)
-      .maybeSingle();
-    if (existingError) return json(500, { error: "Could not verify previous submission" });
-    if (existingAttempt) return json(200, { attempt: existingAttempt, duplicate: true });
-  }
+  // Participant identity and elapsed time come from the server-issued session, never the browser.
+  const guestName = attemptSession.guest_name;
+  const guestGroup = attemptSession.guest_group;
 
   const { data: attempt, error: insertError } = await admin
     .from("test_attempts")
     .insert({
       test_id: test.id,
       submission_id: submissionId ?? null,
+      attempt_session_id: attemptSessionId,
       student_user_id: studentUserId,
       guest_name: studentUserId ? null : guestName,
       guest_group: studentUserId ? null : (guestGroup || null),
@@ -161,12 +174,12 @@ Deno.serve(async (req: Request) => {
     .select("id, score_percent, correct_count, total_count, elapsed_seconds, submitted_at")
     .single();
 
-  if (insertError?.code === "23505" && submissionId) {
+  if (insertError?.code === "23505") {
     const { data: existingAttempt, error: retryLookupError } = await admin
       .from("test_attempts")
       .select("id, score_percent, correct_count, total_count, elapsed_seconds, submitted_at")
       .eq("test_id", test.id)
-      .eq("submission_id", submissionId)
+      .eq("attempt_session_id", attemptSessionId)
       .maybeSingle();
     if (!retryLookupError && existingAttempt) return json(200, { attempt: existingAttempt, duplicate: true });
   }
