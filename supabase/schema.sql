@@ -28,14 +28,35 @@ create table if not exists public.custom_tests (
  share_token text not null unique default encode(gen_random_bytes(24),'hex'),
  is_published boolean not null default false, allow_guest boolean not null default true,
  allow_account boolean not null default true,
- time_limit_seconds integer check(time_limit_seconds is null or time_limit_seconds between 60 and 86400),
+ time_limit_seconds integer check(time_limit_seconds is null or time_limit_seconds between 1 and 86400),
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
+create table if not exists public.test_attempt_sessions (
+ id uuid primary key default gen_random_uuid(),
+ test_id uuid not null references public.custom_tests(id) on delete cascade,
+ student_user_id uuid references auth.users(id) on delete set null,
+ guest_name text,
+ guest_group text,
+ started_at timestamptz not null default now(),
+ expires_at timestamptz not null default (now() + interval '24 hours'),
+ created_at timestamptz not null default now(),
+ constraint test_attempt_sessions_identity_check check (
+  (student_user_id is not null and guest_name is null)
+  or (student_user_id is null and nullif(btrim(guest_name),'') is not null)
+ ),
+ constraint test_attempt_sessions_guest_fields_check check (
+  (guest_name is null or char_length(guest_name) <= 120)
+  and (guest_group is null or char_length(guest_group) <= 120)
+ )
+);
+create index if not exists test_attempt_sessions_test_started_idx
+ on public.test_attempt_sessions(test_id,started_at desc);
 create table if not exists public.test_attempts (
  id uuid primary key default gen_random_uuid(),
  test_id uuid not null references public.custom_tests(id) on delete cascade,
  student_user_id uuid references auth.users(id) on delete set null,
  guest_name text, guest_group text,
+ attempt_session_id uuid unique references public.test_attempt_sessions(id) on delete set null,
  score_percent numeric(5,2) not null check(score_percent between 0 and 100),
  correct_count integer not null check(correct_count>=0),
  total_count integer not null check(total_count>=0 and correct_count<=total_count),
@@ -43,6 +64,20 @@ create table if not exists public.test_attempts (
  answers jsonb not null default '[]'::jsonb, submitted_at timestamptz not null default now(),
  constraint attempt_has_identity check(student_user_id is not null or nullif(trim(guest_name),'') is not null)
 );
+create table if not exists public.teacher_question_bank (
+ id uuid primary key default gen_random_uuid(),
+ owner_id uuid not null references auth.users(id) on delete cascade,
+ prompt text not null check (char_length(btrim(prompt)) between 1 and 2000),
+ options jsonb not null check (jsonb_typeof(options)='array' and jsonb_array_length(options) between 2 and 8),
+ correct_index integer not null check (correct_index >= 0 and correct_index < jsonb_array_length(options)),
+ subject text not null default '',
+ topic text not null default '',
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ difficulty text not null default 'medium' check (difficulty in ('easy','medium','hard'))
+);
+create index if not exists teacher_question_bank_owner_updated_idx
+ on public.teacher_question_bank(owner_id,updated_at desc);
 create table if not exists public.moderation_audit (
  id bigint generated always as identity primary key,
  actor_id uuid references auth.users(id) on delete set null,
@@ -84,6 +119,8 @@ alter table public.user_roles enable row level security;
 alter table public.role_permissions enable row level security;
 alter table public.custom_tests enable row level security;
 alter table public.test_attempts enable row level security;
+alter table public.test_attempt_sessions enable row level security;
+alter table public.teacher_question_bank enable row level security;
 alter table public.moderation_audit enable row level security;
 
 drop policy if exists "profile self or authorized read" on public.profiles;
@@ -146,6 +183,10 @@ for each row execute procedure public.guard_profile_status();
 -- Direct browser reads of custom_tests are disabled because questions contain answer keys.
 revoke all on public.custom_tests from anon, authenticated;
 revoke all on public.test_attempts from anon, authenticated;
+revoke all on public.test_attempt_sessions from public, anon, authenticated;
+grant all on public.test_attempt_sessions to service_role;
+revoke all on public.teacher_question_bank from public, anon, authenticated;
+grant all on public.teacher_question_bank to service_role;
 revoke insert, update, delete on public.profiles from anon, authenticated;
 revoke insert on public.moderation_audit from anon, authenticated;
 
