@@ -535,7 +535,7 @@
     const options=make("div","ml-krok-options");
     (question.options||[]).forEach((option,index)=>{
       const b=make("button","ml-krok-option");b.type="button";b.textContent=String.fromCharCode(65+index)+". "+option;
-      if(activeKrokAnswers[question.id]===index)b.classList.add("selected");
+      if(activeKrokAnswers[question.id]?.selected_index===index)b.classList.add("selected");
       if(activeKrokAnswers[question.id]&&activeKrokAnswers[question.id].feedback){
         b.disabled=true;
         const fb=activeKrokAnswers[question.id].feedback;
