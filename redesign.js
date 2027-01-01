@@ -193,7 +193,7 @@
     form.append(directionSelect,prompt,topic,difficulty,...optionInputs,correct,explanation,imageUrl,publishLabel,save);
     const importPanel=make("section","ml-panel");
     importPanel.append(make("h2","ml-section-title","Імпорт запитань"));
-    importPanel.append(make("p","ml-note","Word (.docx) і PDF: кожне питання окремо, п’ять варіантів A)–E) та рядок «Правильна відповідь: C». Excel (.xlsx/.xls): стовпці «Питання», «Варіант 1»–«Варіант 5», «Правильна відповідь». Один файл — до 100 запитань. Після розпізнавання обов’язково перевір попередній перегляд."));
+    importPanel.append(make("p","ml-note","Word (.docx) і PDF: кожне питання окремо, п’ять варіантів A)–E) та рядок «Правильна відповідь: C». Excel (.xlsx/.xls): стовпці «Питання», «Варіант 1»–«Варіант 5», «Правильна відповідь»; необов’язковий стовпець «Тема». Один файл — до 100 запитань. Після розпізнавання обов’язково перевір попередній перегляд."));
     const fileInput=make("input","ml-krok-input");fileInput.type="file";fileInput.accept=".docx,.xlsx,.xls,.pdf,application/pdf";
     const importStatus=make("p","ml-note","Файл ще не вибрано. Для кожного запитання потрібні п’ять варіантів A–E.");
     const importPreview=make("div","ml-krok-import-preview");
@@ -229,12 +229,12 @@
       const headers=rows[0].map(norm),find=names=>headers.findIndex(h=>names.some(n=>h===n||h.includes(n)));
       const qi=find(["питання","запитання","question","текст питання"]);
       const oi=[1,2,3,4,5].map(n=>find(["варіант "+n,"відповідь "+n,"option "+n,"answer "+String.fromCharCode(64+n),"варіант "+String.fromCharCode(1039+n).toLowerCase()]));
-      const ci=find(["правильна відповідь","правильний варіант","correct answer","correct option","ключ"]);
+      const ci=find(["правильна відповідь","правильний варіант","correct answer","correct option","ключ"]),ti=find(["тема","topic"]);
       if(qi<0||oi.some(x=>x<0)||ci<0)throw new Error("У таблиці потрібні стовпці: Питання, Варіант 1–5, Правильна відповідь.");
       return rows.slice(1).filter(r=>r[qi]).map(r=>{
         const options=oi.map(i=>String(r[i]||"").trim()),v=String(r[ci]||"").trim().toUpperCase();
         const idx=/^[1-5]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,Д:4,A:0,B:1,C:2,D:3,E:4}[v]??options.findIndex(x=>norm(x)===norm(v)));
-        return {prompt:r[qi],options,correct_index:idx};
+        return {prompt:r[qi],options,correct_index:idx,topic:ti>=0?String(r[ti]||"").trim():""};
       });
     };
     const extractPdfText=async(file)=>{
@@ -278,7 +278,7 @@
         }else if(ext==="pdf"){
           questions=parseTextQuestions(await extractPdfText(file));
         }else throw new Error("Формат файлу не підтримується.");
-        questions=questions.map(q=>({prompt:String(q.prompt||"").trim(),options:(q.options||[]).map(x=>String(x||"").trim()),correct_index:Number(q.correct_index)}));
+        questions=questions.map(q=>({prompt:String(q.prompt||"").trim(),options:(q.options||[]).map(x=>String(x||"").trim()),correct_index:Number(q.correct_index),topic:String(q.topic||"").trim()}));
         const invalid=questions.filter(q=>!q.prompt||q.options.length!==5||q.options.some(x=>!x)||!Number.isInteger(q.correct_index)||q.correct_index<0||q.correct_index>=5);
         if(!questions.length)throw new Error("Не вдалося знайти запитання з п’ятьма варіантами A–E та правильною відповіддю.");
         if(questions.length>100)throw new Error("За один раз можна імпортувати не більше 100 запитань. Розділи файл на кілька частин.");
@@ -287,7 +287,7 @@
         importStatus.textContent="Розпізнано "+questions.length+" запитань. Перевір приклади нижче.";
         questions.slice(0,6).forEach((q,i)=>{
           const row=make("div","ml-krok-import-item");
-          row.append(make("strong","",String(i+1)+". "+q.prompt),make("span","ml-note",q.options.length+" варіанти · правильний: "+String.fromCharCode(65+q.correct_index)));
+          row.append(make("strong","",String(i+1)+". "+q.prompt),make("span","ml-note",(q.topic?"Тема: "+q.topic+" · ":"")+q.options.length+" варіанти · правильний: "+String.fromCharCode(65+q.correct_index)));
           importPreview.append(row);
         });
         if(questions.length>6)importPreview.append(make("p","ml-note","…і ще "+(questions.length-6)+" запитань."));
@@ -300,7 +300,7 @@
       importButton.disabled=true;let saved=0;
       for(const q of pendingKrokImport){
         const {data:question,error}=await client.from("krok_questions").insert({
-          direction_id:directionSelect.value,prompt:q.prompt,options:q.options,topic:"Імпорт",
+          direction_id:directionSelect.value,prompt:q.prompt,options:q.options,topic:q.topic||"Імпорт",
           difficulty:"medium",explanation:"",source_label:fileInput.files[0]?.name||"Імпорт",
           is_published:false,created_by:userId
         }).select("id").single();
