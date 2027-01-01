@@ -28,6 +28,27 @@ else {
   if (!failures.length) pass("JavaScript syntax is valid (" + inlineScripts.length + " inline scripts).");
 }
 
+// KROK redesign regression coverage.
+// Validate the separately maintained redesign assets as part of the application smoke check.
+const redesignScript = path.join(root, "redesign.js");
+const redesignSource = fs.existsSync(redesignScript) ? fs.readFileSync(redesignScript, "utf8") : "";
+if (!redesignSource.includes("q.options.length!==5") ||
+    !redesignSource.includes("q.correct_index>=5") ||
+    !redesignSource.includes("questions.length>100") ||
+    !redesignSource.includes("Варіант 1–5")) {
+  fail("KROK import must reject questions that do not match the five-option editor and keep batches bounded.");
+} else pass("KROK import validates exactly five options and caps each batch at 100 questions.");
+if (!fs.existsSync(redesignScript) || !html.includes('src="./redesign.js')) {
+  fail("The redesigned application script is missing or is not linked from index.html.");
+} else {
+  const result = spawnSync(process.execPath, ["--check", redesignScript], { encoding: "utf8", maxBuffer: 20 * 1024 * 1024 });
+  if (result.status !== 0) fail("The redesigned application script has a syntax error: " + (result.stderr || result.stdout));
+  else pass("Redesigned application JavaScript syntax is valid.");
+}
+if (!fs.existsSync(path.join(root, "redesign.css")) || !html.includes('href="./redesign.css')) {
+  fail("The redesigned visual system is missing or is not linked from index.html.");
+} else pass("Redesigned visual system is linked.");
+
 // Check actual HTML markup, excluding script/style text that may contain template IDs.
 const markup = html
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")

@@ -1636,6 +1636,8 @@
 .teacher-bank-item-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 @media(max-width:520px){.teacher-analytics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
+  <!-- Redesign assets are versioned independently for safe cache refresh. -->
+  <link rel="stylesheet" href="./redesign.css?v=2">
 </head>
 <body>
   <div class="app-shell">
@@ -1974,6 +1976,8 @@
         <div class="theme-grid" id="theme-grid">
           <button class="theme-choice theme-luxury" type="button" data-theme-choice="luxury" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Premium Medical — золото <span class="theme-choice-check">✓</span></span></button>
           <button class="theme-choice theme-light" type="button" data-theme-choice="light" aria-pressed="true"><span class="theme-swatch"></span><span class="theme-choice-copy">Світла — стандартна <span class="theme-choice-check">✓</span></span></button>
+          <button class="theme-choice theme-dark" type="button" data-theme-choice="dark" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Темна <span class="theme-choice-check">✓</span></span></button>
+          <button class="theme-choice theme-auto" type="button" data-theme-choice="auto" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Як на пристрої <span class="theme-choice-check">✓</span></span></button>
           <button class="theme-choice theme-angel" type="button" data-theme-choice="angel" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Ангельська <span class="theme-choice-check">✓</span></span></button>
           <button class="theme-choice theme-moon" type="button" data-theme-choice="moon" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Червоний місяць <span class="theme-choice-check">✓</span></span></button>
           <button class="theme-choice theme-king" type="button" data-theme-choice="king" aria-pressed="false"><span class="theme-swatch"></span><span class="theme-choice-copy">Темний король <span class="theme-choice-check">✓</span></span></button>
@@ -4147,7 +4151,7 @@
 
     /* Теми зберігаються локально на пристрої користувача */
     const APP_THEME_KEY = "medical_tests_app_theme_v2";
-    const APP_THEMES = ["luxury","light","angel","moon","king","fire","pair"];
+    const APP_THEMES = ["luxury","light","angel","moon","king","fire","pair","dark","auto"];
     function applyAppTheme(theme, notify = false) {
       const safeTheme = APP_THEMES.includes(theme) ? theme : "light";
       document.documentElement.dataset.appTheme = safeTheme;
@@ -4380,7 +4384,26 @@
       html[data-app-theme="luxury"] .home-screen .subject-pill,html[data-app-theme="luxury"] .home-screen .diff-card { font-size:10px;padding:7px 6px; }
     }
 
-  </style>
+  
+    /* Explicit palettes for the redesign's dark and automatic themes. */
+    html[data-app-theme="dark"] {
+      color-scheme: dark;
+      --bg-cream:#0c1727; --text-main:#edf4fc; --text-muted:#a7b8cd;
+      --pill-inactive:#1b304b; --pill-hover:#29415e; --card-white:#14243a;
+      --theme-surface:#14243a; --theme-surface-strong:#1b304b; --theme-border:#29415e;
+      --theme-accent:#75b4ef; --theme-accent-2:#65c3d1; --theme-text:#edf4fc; --theme-muted:#a7b8cd;
+    }
+    html[data-app-theme="auto"] { color-scheme: light; }
+    @media (prefers-color-scheme: dark) {
+      html[data-app-theme="auto"] {
+        color-scheme: dark;
+        --bg-cream:#0c1727; --text-main:#edf4fc; --text-muted:#a7b8cd;
+        --pill-inactive:#1b304b; --pill-hover:#29415e; --card-white:#14243a;
+        --theme-surface:#14243a; --theme-surface-strong:#1b304b; --theme-border:#29415e;
+        --theme-accent:#75b4ef; --theme-accent-2:#65c3d1; --theme-text:#edf4fc; --theme-muted:#a7b8cd;
+      }
+    }
+</style>
 <script>
 (()=>{
 const $=id=>document.getElementById(id), esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -4939,5 +4962,6 @@ document.addEventListener("click",e=>{if(e.target.closest("#btn-open-admin-panel
   });
 })();
 </script>
+  <script src="./redesign.js?v=2"></script>
 </body>
 </html>

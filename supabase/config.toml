@@ -24,3 +24,6 @@ verify_jwt = false
 
 [functions.start-test-attempt]
 verify_jwt = false
+
+[functions.krok-engine]
+verify_jwt = true

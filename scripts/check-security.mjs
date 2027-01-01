@@ -27,6 +27,16 @@ const baseSchema = read("supabase/schema.sql");
 const startAttempt = read("supabase/functions/start-test-attempt/index.ts");
 const migrationFiles = fs.readdirSync(path.join(process.cwd(), "supabase/migrations")).filter(name => name.endsWith(".sql"));
 const migrationVersions = migrationFiles.map(name => name.split("_")[0]);
+const krokMigration = read("supabase/migrations/20270101191353_create_independent_krok_question_banks.sql");
+const krokAttemptsMigration = read("supabase/migrations/20270101191426_add_krok_attempt_session_support.sql");
+const krokFavoritesMigration = read("supabase/migrations/20270101191539_add_krok_user_favorites.sql");
+const krokKeysMigration = read("supabase/migrations/20270101191643_restrict_krok_answer_key_access.sql");
+const krokGrantsMigration = read("supabase/migrations/20270101192015_tighten_krok_table_grants.sql");
+const krokExposureMigration = read("supabase/migrations/20270101192523_hide_krok_explanations_from_public_api.sql");
+const krokAtomicMigration = read("supabase/migrations/20270101192939_add_atomic_krok_question_update.sql");
+const krokFunction = read("supabase/functions/krok-engine/index.ts");
+const redesignJs = read("redesign.js");
+
 
 check(submit.includes('.eq("moderation_status", "active")'), "Submission endpoint must reject hidden/removed tests.");
 check(submit.includes('.eq("is_published", true)'), "Submission endpoint must require published tests.");
@@ -99,10 +109,28 @@ check(config.includes("[functions.start-test-attempt]\nverify_jwt = false") &&
   deploy.includes("functions deploy start-test-attempt --project-ref ispgwamqnlkqlnjpxtuo --no-verify-jwt --yes"),
   "The guest-compatible start-session function must be configured and deployed.");
 
+check(["krok1","krok2","krok_m","krok_v"].every(id => krokMigration.includes("'" + id + "'")), "KROK question banks are separated into four independent directions.");
+check(["krok_directions","krok_questions","krok_question_keys","krok_attempts","krok_attempt_answers"].every(table => krokMigration.includes("alter table public." + table + " enable row level security")), "Every KROK core table enables row-level security.");
+check(krokKeysMigration.includes("q.created_by = (select auth.uid())") && krokKeysMigration.includes("has_role('admin'::text)"), "KROK answer keys are limited to their teacher-owner and admins.");
+check(krokExposureMigration.includes("revoke select on table public.krok_questions from public, anon, authenticated") &&
+  !/grant select\s*\([\s\S]*?explanation/i.test(krokExposureMigration),
+  "Public KROK question access excludes explanations and answer keys.");
+check(krokGrantsMigration.includes("from public, anon, authenticated") && krokGrantsMigration.includes("to service_role"), "KROK table grants explicitly remove public access and preserve server access.");
+check(krokFunction.includes('auth.getUser(bearer)') && ['start','resume','answer','finish','get_question_for_edit','update_question'].every(action => krokFunction.includes('payload.action === "' + action + '"')), "KROK attempts use authenticated server-side start, resume, answer and finish actions.");
+check(krokFunction.includes('from("krok_question_keys")') && krokFunction.includes("correct_index") && krokFunction.includes("completed_at"), "KROK grading reads protected answer keys and stores server-calculated results.");
+check(krokFunction.includes("question.created_by !== userId") && krokFunction.includes("user_roles"), "KROK question editing is restricted to the owning teacher or an administrator.");
+check(krokFunction.includes('admin.rpc("update_krok_question"') && krokAtomicMigration.includes("grant execute on function public.update_krok_question") && krokAtomicMigration.includes("from public, anon, authenticated"), "KROK question edits update the prompt and answer key atomically through a server-only RPC.");
+check(config.includes("[functions.krok-engine]\nverify_jwt = true") && deploy.includes("supabase functions deploy krok-engine --project-ref ispgwamqnlkqlnjpxtuo --yes"), "KROK engine JWT verification and deployment are configured.");
+check(!redesignJs.includes('from("krok_question_keys").select') && redesignJs.includes('from("krok_question_keys").insert') && redesignJs.includes('functions.invoke("krok-engine"'), "Browser KROK UI submits staff-authored keys through RLS and uses the server engine without reading answer-key rows.");
+check(redesignJs.includes("extractPdfText") && redesignJs.includes("mammoth") && redesignJs.includes("XLSX.read"), "KROK manager supports Word, Excel and PDF imports.");
+check(redesignJs.includes('String.fromCharCode(65+i)') && redesignJs.includes('for(let i=0;i<5;i++)'), "KROK authoring supports the standard five-option question format.");
+
+
 let failed = false;
 for (const item of checks) {
   if (item.condition) console.log("PASS", item.message);
   else { console.error("FAIL", item.message); failed = true; }
 }
 if (failed) process.exit(1);
+
 console.log("Security regression checks passed:", checks.length);
