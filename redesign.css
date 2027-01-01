@@ -186,3 +186,10 @@ body { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 .ml-krok-review.good strong { color:var(--ml-success); }
 .ml-krok-review.bad strong { color:#d65d67; }
 @media(max-width:560px) { .ml-krok-start-controls { align-items:stretch; flex-direction:column; } .ml-krok-select { width:100%; } .ml-krok-controls button { flex:1; } }
+
+.ml-krok-input { width:100%; min-width:0; box-sizing:border-box; padding:13px 14px; border:1px solid var(--ml-border); border-radius:13px; color:var(--ml-text); background:var(--ml-surface); font:inherit; margin:5px 0; }
+.ml-krok-input:focus,.ml-krok-select:focus { outline:2px solid color-mix(in srgb,var(--ml-primary) 32%,transparent); outline-offset:1px; }
+.ml-krok-publish { display:flex; align-items:center; gap:9px; color:var(--ml-muted); font-size:13px; padding:10px 0; }
+.ml-krok-publish input { width:18px; height:18px; accent-color:var(--ml-primary); }
+#screen-krok-manager { gap:16px; padding-bottom:120px; }
+#screen-krok-manager .ml-panel { display:grid; gap:9px; }
