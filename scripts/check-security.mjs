@@ -118,7 +118,7 @@ check(krokGrantsMigration.includes("from public, anon, authenticated") && krokGr
 check(krokFunction.includes('auth.getUser(bearer)') && ['start','resume','answer','finish'].every(action => krokFunction.includes('payload.action === "' + action + '"')), "KROK attempts use authenticated server-side start, resume, answer and finish actions.");
 check(krokFunction.includes('from("krok_question_keys")') && krokFunction.includes("correct_index") && krokFunction.includes("completed_at"), "KROK grading reads protected answer keys and stores server-calculated results.");
 check(config.includes("[functions.krok-engine]\nverify_jwt = true") && deploy.includes("supabase functions deploy krok-engine --project-ref ispgwamqnlkqlnjpxtuo --yes"), "KROK engine JWT verification and deployment are configured.");
-check(!redesignJs.includes('from("krok_question_keys")') && redesignJs.includes('functions.invoke("krok-engine"'), "Browser KROK UI calls the server engine and never reads answer-key rows directly.");
+check(!redesignJs.includes('from("krok_question_keys").select') && redesignJs.includes('from("krok_question_keys").insert') && redesignJs.includes('functions.invoke("krok-engine"'), "Browser KROK UI submits staff-authored keys through RLS and uses the server engine without reading answer-key rows.");
 check(redesignJs.includes("extractPdfText") && redesignJs.includes("mammoth") && redesignJs.includes("XLSX.read"), "KROK manager supports Word, Excel and PDF imports.");
 check(redesignJs.includes('String.fromCharCode(65+i)') && redesignJs.includes('for(let i=0;i<5;i++)'), "KROK authoring supports the standard five-option question format.");
 
