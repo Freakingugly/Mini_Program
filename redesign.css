@@ -302,3 +302,73 @@ body.ml-redesign-active[data-current-screen="screen-home"] .home-bottom-nav { di
   body.ml-redesign-active[data-current-screen="screen-profile"] .home-bottom-nav,
   body.ml-redesign-active[data-current-screen="screen-home"] .home-bottom-nav { display:flex !important; }
 }
+
+
+/* Compatibility layer: retain the original nine palettes and wallpaper backgrounds. */
+html[data-app-theme] {
+  --ml-text: var(--theme-text, #202b3a);
+  --ml-muted: var(--theme-muted, #64748b);
+  --ml-border: var(--theme-border, #dce5ef);
+  --ml-primary: var(--theme-accent, #477fba);
+  --ml-primary-strong: var(--theme-accent, #477fba);
+  --ml-accent: var(--theme-accent-2, #78a6d8);
+  --ml-shadow: var(--theme-shadow, 0 10px 28px rgba(38,58,82,.09));
+  --ml-surface: var(--theme-surface, #fff);
+  --ml-surface-soft: var(--theme-answer, #edf2f8);
+}
+html[data-app-theme="light"] { --ml-bg: #f7f9fc; }
+html[data-app-theme="dark"],
+html[data-app-theme="moon"],
+html[data-app-theme="luxury"],
+html[data-app-theme="king"],
+html[data-app-theme="fire"],
+html[data-app-theme="pair"] { --ml-bg: var(--app-wallpaper); }
+html[data-app-theme="auto"][data-system-theme="dark"] { --ml-bg: #0c1727; }
+html[data-app-theme="auto"]:not([data-system-theme="dark"]) { --ml-bg: var(--app-wallpaper); }
+html[data-app-theme] body,
+html[data-app-theme] .app-shell,
+html[data-app-theme] .bg-decor {
+  background: var(--app-wallpaper) !important;
+  color: var(--theme-text, var(--ml-text));
+}
+html[data-app-theme="auto"][data-system-theme="dark"] body,
+html[data-app-theme="auto"][data-system-theme="dark"] .app-shell {
+  background: #0c1727 !important;
+}
+html[data-app-theme="auto"][data-system-theme="dark"] {
+  --ml-surface:#14243a; --ml-surface-soft:#1b304b; --ml-text:#edf4fc;
+  --ml-muted:#a7b8cd; --ml-border:#29415e; --ml-primary:#75b4ef; --ml-accent:#65c3d1;
+}
+html[data-app-theme="auto"]:not([data-system-theme="dark"]) {
+  --ml-surface:#fff; --ml-surface-soft:#edf2f8; --ml-text:#202b3a;
+  --ml-muted:#64748b; --ml-border:#e1e8f0; --ml-primary:#477fba; --ml-accent:#78a6d8;
+}
+#screen-profile .profile-hero h2,
+#screen-profile .profile-hero .profile-meta,
+#screen-profile .profile-hero .profile-meta b { color: #fff !important; }
+#screen-profile .profile-summary,
+#screen-profile .profile-achievements,
+#screen-profile .profile-favorites-card,
+#screen-profile .theme-picker,
+#screen-profile .teacher-section {
+  background: var(--theme-surface-strong, var(--ml-surface)) !important;
+  border-color: var(--theme-border, var(--ml-border)) !important;
+  color: var(--theme-text, var(--ml-text)) !important;
+}
+#screen-profile .profile-summary *,
+#screen-profile .profile-achievements *,
+#screen-profile .profile-favorites-card *,
+#screen-profile .theme-picker *:not(.theme-swatch),
+#screen-profile .teacher-section * {
+  color: inherit;
+}
+#screen-profile .profile-meta { color: rgba(255,255,255,.84) !important; }
+#screen-profile .theme-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#screen-profile .theme-choice { justify-content:flex-start; min-height:48px; }
+#screen-profile .theme-choice-copy { min-width:0; flex:1; }
+#screen-profile .theme-choice[aria-pressed="true"] { outline:2px solid var(--theme-accent); }
+.home-bottom-nav { grid-template-columns:repeat(5,minmax(0,1fr)) !important; }
+.home-bottom-nav > button { min-width:0; }
+@media (min-width:900px) {
+  .home-bottom-nav { display:flex !important; }
+}
