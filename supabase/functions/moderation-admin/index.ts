@@ -141,7 +141,7 @@ Deno.serve(async (req: Request) => {
         : { data: [] as any[], error: null };
       if (activeError) return reply(500, { error: "Could not verify active administrators" });
       if ((activeAdmins || []).length <= 1 && adminIds.includes(userId)) {
-        return reply(409, { error: "The last active administrator role cannot be removed" });
+        return reply(409, { error: "The last administrator role cannot be removed" });
       }
     }
     const change = enabled
