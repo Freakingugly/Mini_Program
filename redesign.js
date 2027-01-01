@@ -949,8 +949,22 @@
     addScreen("screen-krok","");
     addScreen("screen-statistics","");
     setupNavigation();setupThemes();
-    const originalTeacherOpen=window.medicalOpenTeacherScreen;
-    if(typeof originalTeacherOpen==="function")window.medicalOpenTeacherScreen=function(){originalTeacherOpen();setTimeout(enhanceTeacherWorkspace,180);};
+    const attachTeacherEnhancer=()=>{
+      const originalTeacherOpen=window.medicalOpenTeacherScreen;
+      if(typeof originalTeacherOpen==="function"&&!originalTeacherOpen.__mlEnhanced){
+        const wrapped=function(){const result=originalTeacherOpen.apply(this,arguments);[80,220,500].forEach(ms=>setTimeout(enhanceTeacherWorkspace,ms));return result;};
+        wrapped.__mlEnhanced=true;window.medicalOpenTeacherScreen=wrapped;
+      }
+    };
+    attachTeacherEnhancer();
+    const teacherObserver=new MutationObserver(()=>{attachTeacherEnhancer();if(document.body.dataset.currentScreen==="screen-teacher")enhanceTeacherWorkspace();});
+    teacherObserver.observe(document.body,{childList:true,subtree:true});
+    document.addEventListener("click",event=>{
+      const trigger=event.target.closest('button,a,[role="button"]');
+      if(trigger&&/кабінет викладача|кабинет преподавателя|кабінет викладач|teacher/i.test((trigger.innerText||trigger.getAttribute("aria-label")||"").trim())){
+        [100,300,650].forEach(ms=>setTimeout(enhanceTeacherWorkspace,ms));
+      }
+    });
     document.addEventListener("click",event=>{
       if(event.target.closest("#btn-open-admin-panel"))setTimeout(renderAdminDashboard,80);
       if(event.target.closest("#btn-admin-krok"))renderKrokManager();
