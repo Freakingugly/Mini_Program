@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.verified-standard-quiz]
 verify_jwt = false
+
+[functions.start-test-attempt]
+verify_jwt = false
