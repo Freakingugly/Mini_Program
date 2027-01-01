@@ -4148,7 +4148,7 @@
 
     /* Теми зберігаються локально на пристрої користувача */
     const APP_THEME_KEY = "medical_tests_app_theme_v2";
-    const APP_THEMES = ["luxury","light","angel","moon","king","fire","pair"];
+    const APP_THEMES = ["luxury","light","angel","moon","king","fire","pair","dark","auto"];
     function applyAppTheme(theme, notify = false) {
       const safeTheme = APP_THEMES.includes(theme) ? theme : "light";
       document.documentElement.dataset.appTheme = safeTheme;
