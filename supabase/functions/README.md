@@ -1,25 +1,45 @@
 # Supabase Edge Functions
 
-## submit-test-attempt
+All functions use server-side environment variables. Never put `SUPABASE_SERVICE_ROLE_KEY` or Telegram bot secrets in browser code.
 
-Submits a guest or signed-in student's attempt. The function reads the private answer key on the server, computes the score itself, and inserts the result using the server-only service role.
+## Custom teacher tests
 
-### Request
+### start-test-attempt
 
-POST `/functions/v1/submit-test-attempt`
+Creates a server-issued session for a published teacher test.
 
-Headers:
-- `Content-Type: application/json`
-- `apikey: <SUPABASE_ANON_KEY>`
-- For signed-in students only: `Authorization: Bearer <USER_ACCESS_TOKEN>`
+POST `/functions/v1/start-test-attempt`
 
-Guest JSON:
+Guest request:
 ```json
 {
   "share_token": "the-test-share-token",
   "guest_name": "Student",
-  "guest_group": "Group A",
-  "elapsed_seconds": 420,
+  "guest_group": "Group A"
+}
+```
+
+Signed-in request uses the same body with optional guest fields omitted and an Authorization Bearer user access token.
+
+The function validates the test's publication/moderation state, the allowed audience, and active account status. It returns a random `session.id` and server-generated `started_at`. Sessions expire after 24 hours. Browser roles have no direct access to `test_attempt_sessions`.
+
+Deploy:
+```sh
+supabase functions deploy start-test-attempt --no-verify-jwt
+```
+
+### submit-test-attempt
+
+Grades and saves a teacher-test attempt using the private answer key on the server.
+
+POST `/functions/v1/submit-test-attempt`
+
+Request:
+```json
+{
+  "share_token": "the-test-share-token",
+  "submission_id": "client-generated-uuid",
+  "attempt_session_id": "server-issued-session-uuid",
   "answers": [
     { "question_index": 0, "selected_index": 2 },
     { "question_index": 1, "selected_index": null }
@@ -27,33 +47,36 @@ Guest JSON:
 }
 ```
 
-Signed-in JSON uses the same structure but omits `guest_name` and `guest_group`.
+Do not send `elapsed_seconds`, `guest_name` or `guest_group` when submitting. The server reads participant identity and start time from the session, computes elapsed time itself, enforces the test time limit, and allows only one saved attempt per session. A retry returns the original result.
 
-### Question data contract
-
-Each element in `custom_tests.questions` must contain:
-- `prompt`: question text
-- `options`: array of answer strings
-- `correct_index`: zero-based index of the correct option
-
-Only `prompt` and `options` are returned by the public `get_published_test` RPC. The answer key stays server-side.
-
-### Deploy
-
-From the repository root with the Supabase CLI:
+Deploy:
 ```sh
 supabase functions deploy submit-test-attempt --no-verify-jwt
 ```
 
-Set project secrets through the Supabase dashboard or CLI. The platform provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions. Never put the service role key in browser code.
+### Question data contract
 
-### Important before production
+Each element in `custom_tests.questions` contains:
+- `prompt`: question text
+- `options`: array of answer strings
+- `correct_index`: zero-based index of the correct option
 
-- Add per-IP/device rate limiting and abuse monitoring for guest submissions.
-- Add idempotency protection to prevent accidental duplicate submissions.
-- Validate that the frontend question ordering matches the stored question order.
-- Add automated tests for malformed payloads, unauthorized users, disabled guest/account modes, and scoring.
-- This function is not deployed by adding it to GitHub; it must separately be deployed to the Supabase project.
+The public `get_published_test` RPC returns only `prompt` and `options`; answer keys remain server-side.
 
+## Other functions
 
-`submit-test-attempt` must be deployed with JWT gateway verification disabled because it accepts guest submissions. The function validates a supplied user token itself for signed-in attempts; guest attempts intentionally omit the Authorization header.
+- `telegram-auth` — validates Telegram WebApp init data and creates the application session.
+- `telegram-contact-webhook` — validates Telegram contact verification using its secret webhook header.
+- `teacher-role` — teacher-role requests and administration.
+- `teacher-tests` — teacher test and question-bank management; the bank is accessed with server-side service role.
+- `verified-standard-quiz` — server-side grading for the standard question bank.
+- `moderation-admin` — protected user administration and content moderation.
+- `account-data-reset` — clears the current user's personal learning statistics and progress; JWT gateway verification is enabled.
+
+## Deployment and testing
+
+The GitHub Actions workflow **Deploy All Supabase Edge Functions** deploys the full set of functions. After deployment, confirm all nine functions are ACTIVE and their `verify_jwt` settings match `supabase/config.toml`.
+
+The **Validate Mini Program** workflow runs browser-script smoke checks, security regression checks, and Deno type-checking for all Edge Functions.
+
+Before release, test guest and signed-in flows, timed and untimed tests, expiry, duplicate submissions, unauthorized access, and disabled audience modes using a disposable test account.
