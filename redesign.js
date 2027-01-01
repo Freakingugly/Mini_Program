@@ -184,6 +184,134 @@
     const publishLabel=make("label","ml-krok-publish");const publish=make("input","");publish.type="checkbox";publishLabel.append(publish,make("span","","Опублікувати одразу після збереження"));
     const save=make("button","ml-krok-primary","Зберегти запитання");save.type="button";
     form.append(directionSelect,prompt,topic,difficulty,...optionInputs,correct,explanation,imageUrl,publishLabel,save);
+    const importPanel=make("section","ml-panel");
+    importPanel.append(make("h2","ml-section-title","Імпорт запитань"));
+    importPanel.append(make("p","ml-note","Підтримуються Word (.docx), Excel (.xlsx, .xls) і PDF. Після розпізнавання перевір запитання та правильні відповіді перед імпортом."));
+    const fileInput=make("input","ml-krok-input");fileInput.type="file";fileInput.accept=".docx,.xlsx,.xls,.pdf,application/pdf";
+    const importStatus=make("p","ml-note","Файл ще не вибрано.");
+    const importPreview=make("div","ml-krok-import-preview");
+    const publishImported=make("input","");publishImported.type="checkbox";
+    const publishImportedLabel=make("label","ml-krok-publish");publishImportedLabel.append(publishImported,make("span","","Опублікувати імпортовані запитання одразу"));
+    const importButton=make("button","ml-krok-primary","Імпортувати в обраний банк");importButton.type="button";importButton.disabled=true;
+    let pendingKrokImport=[];
+    const loadScript=async(src,test)=>{
+      if(test())return;
+      await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=src;script.onload=resolve;script.onerror=()=>reject(new Error("Не вдалося завантажити модуль обробки файлу."));document.head.append(script);});
+      if(!test())throw new Error("Модуль обробки файлу не завантажився.");
+    };
+    const parseTextQuestions=(raw)=>{
+      if(typeof window.parseTeacherWordText==="function")return window.parseTeacherWordText(raw);
+      const lines=String(raw||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean),out=[];
+      let current=null;
+      const flush=()=>{if(current){if(current.prompt&&current.options.length>=2)out.push(current);current=null;}};
+      for(const line of lines){
+        const ans=line.match(/^(?:правильн(?:а|ий)\s+відповідь|відповідь|answer|ключ)\s*[:：-]\s*([А-ГA-D1-8])/i);
+        if(ans&&current){const v=ans[1].toUpperCase();current.correct_index=/^[1-8]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7}[v]??-1);continue;}
+        const opt=line.match(/^(?:([А-ГA-H])|([1-8]))[).:\-]\s*(.+)$/i);
+        if(opt&&current){current.options.push(opt[3].trim());continue;}
+        const numbered=line.match(/^(?:питання\s*)?\d+[).:\-]\s*(.+)$/i);
+        if(numbered){flush();current={prompt:numbered[1],options:[],correct_index:-1};continue;}
+        if(!current){current={prompt:line,options:[],correct_index:-1};continue;}
+        if(!current.options.length)current.prompt+=" "+line;
+        else if(current.options.length<8)current.options.push(line);
+      }
+      flush();return out;
+    };
+    const parseExcelQuestions=(rows)=>{
+      if(typeof window.parseTeacherExcelRows==="function")return window.parseTeacherExcelRows(rows);
+      if(!rows.length)return [];
+      const norm=x=>String(x||"").toLowerCase().replace(/[\s_]+/g," ").trim();
+      const headers=rows[0].map(norm),find=names=>headers.findIndex(h=>names.some(n=>h===n||h.includes(n)));
+      const qi=find(["питання","запитання","question","текст питання"]);
+      const oi=[1,2,3,4].map(n=>find(["варіант "+n,"відповідь "+n,"option "+n,"answer "+String.fromCharCode(64+n)]));
+      const ci=find(["правильна відповідь","правильний варіант","correct answer","correct option","ключ"]);
+      if(qi<0||oi.some(x=>x<0)||ci<0)throw new Error("У таблиці потрібні стовпці: Питання, Варіант 1–4, Правильна відповідь.");
+      return rows.slice(1).filter(r=>r[qi]).map(r=>{
+        const options=oi.map(i=>String(r[i]||"").trim()),v=String(r[ci]||"").trim().toUpperCase();
+        const idx=/^[1-4]$/.test(v)?Number(v)-1:({А:0,Б:1,В:2,Г:3,A:0,B:1,C:2,D:3}[v]??options.findIndex(x=>norm(x)===norm(v)));
+        return {prompt:r[qi],options,correct_index:idx};
+      });
+    };
+    const extractPdfText=async(file)=>{
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",()=>!!window.pdfjsLib);
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf=await window.pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+      let text="";
+      for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+        importStatus.textContent="Читаю PDF: сторінка "+pageNo+" із "+pdf.numPages+"…";
+        const page=await pdf.getPage(pageNo),content=await page.getTextContent();
+        text+=content.items.map(item=>item.str||"").join("\n")+"\n";
+      }
+      if(text.replace(/\s/g,"").length>100)return text;
+      if(pdf.numPages>20)throw new Error("PDF схожий на сканований і має понад 20 сторінок. Для безпечного OCR розділи його на менші файли.");
+      await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js",()=>!!window.Tesseract);
+      let ocr="";
+      for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
+        importStatus.textContent="OCR сканованого PDF: сторінка "+pageNo+" із "+pdf.numPages+"…";
+        const page=await pdf.getPage(pageNo),viewport=page.getViewport({scale:1.5}),canvas=document.createElement("canvas");
+        canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+        await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+        const result=await window.Tesseract.recognize(canvas,"ukr+eng");
+        ocr+=String(result.data.text||"")+"\n";
+      }
+      return ocr;
+    };
+    fileInput.addEventListener("change",async()=>{
+      const file=fileInput.files&&fileInput.files[0];pendingKrokImport=[];importButton.disabled=true;importPreview.innerHTML="";
+      if(!file){importStatus.textContent="Файл не вибрано.";return;}
+      try{
+        let questions=[];
+        const ext=file.name.split(".").pop().toLowerCase();
+        if(ext==="docx"){
+          await loadScript("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",()=>!!window.mammoth);
+          const result=await window.mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+          questions=parseTextQuestions(result.value);
+        }else if(ext==="xlsx"||ext==="xls"){
+          await loadScript("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",()=>!!window.XLSX);
+          const workbook=window.XLSX.read(await file.arrayBuffer(),{type:"array"});
+          questions=parseExcelQuestions(window.XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]],{header:1,defval:""}));
+        }else if(ext==="pdf"){
+          questions=parseTextQuestions(await extractPdfText(file));
+        }else throw new Error("Формат файлу не підтримується.");
+        questions=questions.map(q=>({prompt:String(q.prompt||"").trim(),options:(q.options||[]).map(x=>String(x||"").trim()),correct_index:Number(q.correct_index)}));
+        const invalid=questions.filter(q=>!q.prompt||q.options.length<2||q.options.length>8||q.options.some(x=>!x)||!Number.isInteger(q.correct_index)||q.correct_index<0||q.correct_index>=q.options.length);
+        if(!questions.length)throw new Error("Не вдалося знайти запитання. Перевір структуру документа та позначення правильних відповідей.");
+        if(questions.length>500)throw new Error("За один раз можна імпортувати не більше 500 запитань.");
+        if(invalid.length)throw new Error("Є "+invalid.length+" запитань із помилками або без правильної відповіді. Виправ документ і повтори імпорт.");
+        pendingKrokImport=questions;
+        importStatus.textContent="Розпізнано "+questions.length+" запитань. Перевір приклади нижче.";
+        questions.slice(0,6).forEach((q,i)=>{
+          const row=make("div","ml-krok-import-item");
+          row.append(make("strong","",String(i+1)+". "+q.prompt),make("span","ml-note",q.options.length+" варіанти · правильний: "+String.fromCharCode(65+q.correct_index)));
+          importPreview.append(row);
+        });
+        if(questions.length>6)importPreview.append(make("p","ml-note","…і ще "+(questions.length-6)+" запитань."));
+        importButton.disabled=false;
+      }catch(error){importStatus.textContent=error.message;pendingKrokImport=[];importButton.disabled=true;}
+    });
+    importButton.addEventListener("click",async()=>{
+      if(!pendingKrokImport.length)return;
+      const userId=auth.user&&auth.user.id;if(!userId){importStatus.textContent="Не вдалося визначити обліковий запис.";return;}
+      importButton.disabled=true;let saved=0;
+      for(const q of pendingKrokImport){
+        const {data:question,error}=await client.from("krok_questions").insert({
+          direction_id:directionSelect.value,prompt:q.prompt,options:q.options,topic:"Імпорт",
+          difficulty:"medium",explanation:"",source_label:fileInput.files[0]?.name||"Імпорт",
+          is_published:false,created_by:userId
+        }).select("id").single();
+        if(error||!question){importStatus.textContent="Збережено "+saved+" із "+pendingKrokImport.length+". Помилка створення запитання.";break;}
+        const {error:keyError}=await client.from("krok_question_keys").insert({question_id:question.id,correct_index:q.correct_index});
+        if(keyError){await client.from("krok_questions").delete().eq("id",question.id);importStatus.textContent="Збережено "+saved+" із "+pendingKrokImport.length+". Не вдалося зберегти правильну відповідь.";break;}
+        if(publishImported.checked){
+          const {error:pubError}=await client.from("krok_questions").update({is_published:true}).eq("id",question.id);
+          if(pubError){importStatus.textContent="Збережено "+(saved+1)+" запитань, але публікація не вдалася.";saved++;break;}
+        }
+        saved++;
+      }
+      if(saved===pendingKrokImport.length)importStatus.textContent="Успішно імпортовано: "+saved+" запитань.";
+      pendingKrokImport=[];importButton.disabled=true;importPreview.innerHTML="";refreshList();
+    });
+    importPanel.append(fileInput,importStatus,importPreview,publishImportedLabel,importButton);
     const listPanel=make("section","ml-panel");listPanel.append(make("h2","ml-section-title","Запитання в банку"));
     const refreshList=async()=>{
       listPanel.innerHTML="";listPanel.append(make("h2","ml-section-title","Запитання в банку"));
@@ -229,7 +357,7 @@
       if(typeof showToast==="function")showToast("Запитання збережено.");
       refreshList();
     });
-    screen.append(form,listPanel);
+    screen.append(form,importPanel,listPanel);
     await refreshList();
   };
 
