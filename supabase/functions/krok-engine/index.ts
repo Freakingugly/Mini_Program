@@ -130,6 +130,60 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  if (payload.action === "resume") {
+    const attemptId = payload.attempt_id;
+    if (!validUuid(attemptId)) return json(400, { error: "A valid attempt_id is required" });
+    const { data: attempt, error: attemptError } = await admin.from("krok_attempts")
+      .select("id,user_id,direction_id,mode,total_count,question_ids,started_at,time_limit_seconds,answer_review,status")
+      .eq("id", attemptId).maybeSingle();
+    if (attemptError) return json(500, { error: "Could not load attempt" });
+    if (!attempt) return json(404, { error: "Attempt not found" });
+    if (attempt.user_id !== userId) return json(403, { error: "Attempt belongs to another account" });
+    if (attempt.status !== "in_progress") return json(409, { error: "This attempt is already closed" });
+    if (attempt.time_limit_seconds > 0 && Date.now() > Date.parse(attempt.started_at) + attempt.time_limit_seconds * 1000) {
+      return json(410, { error: "Time is over. Finish the exam to see your result." });
+    }
+    const ids = attempt.question_ids as string[];
+    const [{ data: questions, error: questionsError }, { data: savedAnswers, error: answersError }, { data: direction }] = await Promise.all([
+      admin.from("krok_questions").select("id,prompt,options,topic,difficulty,image_url").in("id", ids),
+      admin.from("krok_attempt_answers").select("question_id,selected_index").eq("attempt_id", attemptId),
+      admin.from("krok_directions").select("title").eq("id", attempt.direction_id).maybeSingle()
+    ]);
+    if (questionsError || !questions || answersError) return json(500, { error: "Could not restore attempt" });
+    const answerMap = new Map((savedAnswers || []).map(a => [a.question_id, a.selected_index]));
+    let keyMap = new Map();
+    if (attempt.mode === "training" && attempt.answer_review === "after_each" && answerMap.size) {
+      const { data: keys, error: keyError } = await admin.from("krok_question_keys")
+        .select("question_id,correct_index").in("question_id", [...answerMap.keys()]);
+      if (keyError || !keys) return json(500, { error: "Could not restore answer feedback" });
+      keyMap = new Map(keys.map(k => [k.question_id, k.correct_index]));
+    }
+    const answers = [...answerMap.entries()].map(([questionId, selectedIndex]) => {
+      const correctIndex = keyMap.get(questionId);
+      return {
+        question_id: questionId,
+        selected_index: selectedIndex,
+        feedback: correctIndex === undefined ? null : {
+          is_correct: selectedIndex === correctIndex,
+          correct_index: correctIndex,
+          explanation: ""
+        }
+      };
+    });
+    return json(200, {
+      attempt_id: attempt.id,
+      direction: direction?.title || attempt.direction_id,
+      direction_id: attempt.direction_id,
+      mode: attempt.mode,
+      started_at: attempt.started_at,
+      time_limit_seconds: attempt.time_limit_seconds,
+      answer_review: attempt.answer_review,
+      total_count: attempt.total_count,
+      questions: ids.map(id => questions.find(q => q.id === id)).filter(q => q !== undefined),
+      answers
+    });
+  }
+
   if (payload.action === "answer") {
     const attemptId = payload.attempt_id;
     const questionId = payload.question_id;
