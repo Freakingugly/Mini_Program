@@ -38,7 +38,7 @@ create table if not exists public.test_attempt_sessions (
  guest_name text,
  guest_group text,
  started_at timestamptz not null default now(),
- expires_at timestamptz not null default (now() + interval '24 hours'),
+ expires_at timestamptz not null default (now() + interval '25 hours'),
  created_at timestamptz not null default now(),
  constraint test_attempt_sessions_identity_check check (
   (student_user_id is not null and guest_name is null)
